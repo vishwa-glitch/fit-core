@@ -1,56 +1,91 @@
-# Welcome to your Expo app 👋
+# Fitcore
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A counter-sheet membership register for a small gym's front desk. The first inch
+of the screen answers two questions: **who owes money, and whose plan ended
+today.** Everything else — the full member list, one member's five notebook
+columns, recording a payment — stays one or two taps away.
 
-## Get started
+One Expo (React Native) codebase, two targets: a web app for the desk machine and
+an Android APK for the phone in the drawer.
 
-1. Install dependencies
+> **Status: milestone 1 — UI prototype.** Every screen runs on invented seed data
+> held in memory. There is no database, no login, and nothing is saved; buttons
+> that would write say so instead of pretending. Recording payments, staff login,
+> WhatsApp receipts and the backend are the next milestones.
 
-   ```bash
-   npm install
-   ```
+## Screens
 
-2. Start the app
+| Route | Screen | What it is for |
+| --- | --- | --- |
+| `/` | Counter | Today at one branch: payments to collect, plans that ended, cash taken today. |
+| `/members` | Member list | Everyone at the branch, alphabetically, with a search box and an owing / ended / current filter. |
+| `/member/[id]` | Member | The five notebook columns, the amount still owed, and the payment history. |
+| `/add` | Add member | Name, phone, join date, plan — with the expiry date computed live as you type. |
+| `/owner` | Owner roll-up | Collected this month, outstanding, active and ended members, total and per branch. Read-only, no charts. |
 
-   ```bash
-   npx expo start
-   ```
+The counter screen is the design argument: a new staff member who has been
+trained for thirty seconds should still know what to do first. So it leads with a
+sentence, not a dashboard of widgets — "4 payments to collect before close" — and
+repeats the same three numbers underneath for anyone who prefers them.
 
-In the output, you'll find options to open the app in a
+## How the numbers work
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+`src/data/model.ts` holds every rule as a plain function, with no React Native
+imports, so it can be loaded and checked without the app bundle.
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+- A **plan** is monthly, 3-month or 6-month. `addMonths` does the date arithmetic;
+  it is deliberately naive about month ends, and the one function to change when
+  that policy is decided.
+- **Amount left** is the plan fee minus everything collected on that plan, never
+  below zero. Part payments are normal, so this is the number the desk cares
+  about, not "paid / unpaid".
+- A member has **one status at a time** — ended, owing, ending this week, settled —
+  and a member can be both ended *and* owing, which the counter screen shows
+  rather than hides.
+- Money is formatted with Indian digit grouping by hand (`Rs 1,00,000`) so the
+  phone and the browser group identically.
+- All dates are ISO strings (`YYYY-MM-DD`) compared as text; "today" comes from
+  the desk's own timezone, never UTC.
 
-## Get a fresh project
+## Run it
 
-When you're ready, run:
+    npm install
+    npx expo start --web      # web app at http://localhost:8081
+    npx expo start            # then press "a" for Android, or scan the QR with Expo Go
 
-```bash
-npm run reset-project
-```
+`web.output` is `server` in `app.json` (Expo Router's server output), which is how
+the local web build in `dist/` was produced. For a plain static host, set it to
+`single` before exporting.
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+## Layout
 
-### Other setup steps
+    src/app/            one file per route (expo-router)
+    src/components/     the shared sheet: Screen, Card, MemberRow, Stat, Nav, Button
+    src/data/model.ts   every money, date and status rule - no React imports
+    src/data/seed.ts    invented members and two branches, dates relative to today
+    src/theme.ts        one palette, one radius, one type scale
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+`model.ts` deliberately imports nothing from React Native, so the date, money and
+status rules can be checked in plain node without the app bundle.
 
-## Learn more
+## Seed data
 
-To learn more about developing your project with Expo, look at the following resources:
+Everything on screen is invented, with dates relative to the day you open the app,
+so a demo never goes stale. Two of the gym's eight branches are seeded (`b3` and
+`b5`) because the owner screen shows an across-branches roll-up and a single
+branch would leave it half empty. The plan fees in `seed.ts` are plausible
+placeholders, not real prices.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Milestones
 
-## Join the community
+1. Screens on seed data (this repo) — done
+2. Store: SQLite on device, the three lists read from it
+3. Record a payment, and the WhatsApp receipt link that follows it
+4. Add and renew a member, with the expiry arithmetic
+5. Staff login and the owner-only roll-up
+6. Backend on Cloudflare Workers + D1, sync, and the paste-a-list importer
 
-Join our community of developers creating universal apps.
+## Credits
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Bootstrapped from the Expo `create-expo-app` template (MIT, 650 Industries, Inc.);
+the template's original licence text is kept at the end of `LICENSE`.
