@@ -8,8 +8,8 @@
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState, type ReactNode } from 'react';
-import { Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ReceiptCard, type CardHandle } from '@/components/receipt-card';
 import { Button, Empty, Screen, T, noWebOutline } from '@/components/ui';
@@ -30,6 +30,21 @@ export default function ReceiptScreen() {
   const card = useRef<CardHandle>(null);
   const [sending, setSending] = useState(false);
   const [textSent, setTextSent] = useState(false);
+  const [pictureSent, setPictureSent] = useState(false);
+  // WhatsApp honours the member's number only for a chat this phone has opened
+  // before (Vishva's test, 2026-11-30). The text step opens it; when staff come
+  // back to the app, the picture goes into that same chat by itself.
+  const awaitingReturn = useRef(false);
+  const sendPictureRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && awaitingReturn.current) {
+        awaitingReturn.current = false;
+        setTimeout(() => sendPictureRef.current(), 700);
+      }
+    });
+    return () => sub.remove();
+  }, []);
   const [note, setNote] = useState<string | null>(null);
   const [voiding, setVoiding] = useState(false);
   const [reason, setReason] = useState('');
@@ -59,6 +74,7 @@ export default function ReceiptScreen() {
     try {
       const caption = `Membership card · ${member.name} · ID No. ${member.number} · valid till ${fullDate(term.end)}`;
       const how = await sendCardPicture(card, member.phone, caption);
+      setPictureSent(true);
       if (how === 'sheet') setNote('WhatsApp was not found, so the share menu opened instead.');
     } catch (e) {
       setNote(e instanceof Error ? e.message : 'Could not send the picture.');
@@ -132,27 +148,35 @@ export default function ReceiptScreen() {
 
       {!voided ? (
         <View style={styles.actions}>
-          <Step n={1} done={textSent} hint={`Opens ${firstName}\u2019s own chat with the receipt typed in. Press send.`}>
-            <Button
-              label="Send receipt"
-              icon="logo-whatsapp"
-              variant={textSent ? 'secondary' : 'whatsapp'}
-              onPress={() => {
-                setTextSent(true);
-                Linking.openURL(waLink(member.phone, text));
-              }}
-            />
-          </Step>
-          {canSendPicture ? (
-            <Step n={2} done={false} hint={`Goes into ${firstName}\u2019s chat. If WhatsApp shows a list instead, tap ${firstName} \u2014 at the top after step 1.`}>
-              <Button
-                label={sending ? 'Preparing\u2026' : 'Send card picture'}
-                icon="image-outline"
-                variant={textSent ? 'whatsapp' : 'secondary'}
-                onPress={sendPicture}
-                disabled={sending}
+          <Button
+            label={textSent ? 'Send on WhatsApp again' : 'Send on WhatsApp'}
+            icon="logo-whatsapp"
+            variant={textSent ? 'secondary' : 'whatsapp'}
+            onPress={() => {
+              setTextSent(true);
+              if (canSendPicture) {
+                sendPictureRef.current = sendPicture;
+                awaitingReturn.current = true;
+              }
+              Linking.openURL(waLink(member.phone, text));
+            }}
+          />
+          <View style={[styles.steps, { backgroundColor: c.surface }]}>
+            <Step n={1} done={textSent} text={`Receipt text into ${firstName}\u2019s chat \u2014 press send`} />
+            {canSendPicture ? (
+              <Step
+                n={2}
+                done={pictureSent}
+                text={sending ? 'Preparing the card picture\u2026' : 'Card picture \u2014 opens by itself when you come back'}
               />
-            </Step>
+            ) : null}
+          </View>
+          {canSendPicture && textSent ? (
+            <Pressable accessibilityRole="button" onPress={sendPicture} disabled={sending} style={styles.again}>
+              <T v="callout" ink="accent">
+                Send the card picture again
+              </T>
+            </Pressable>
           ) : null}
         </View>
       ) : null}
@@ -197,32 +221,31 @@ export default function ReceiptScreen() {
   );
 }
 
-/** A numbered send step: the order matters (text first, then the picture). */
-function Step({ n, done, hint, children }: { n: number; done: boolean; hint: string; children: ReactNode }) {
+/** One line of the send progress: numbered until done, then a tick. */
+function Step({ n, done, text }: { n: number; done: boolean; text: string }) {
   const { c } = useTheme();
   return (
-    <View style={{ gap: 6 }}>
-      <View style={styles.stepHead}>
-        <View style={[styles.stepNum, { backgroundColor: done ? c.greenWash : c.surface2 }]}>
-          {done ? (
-            <Ionicons name="checkmark" size={14} color={c.green} />
-          ) : (
-            <T v="caption" ink="ink2">
-              {n}
-            </T>
-          )}
-        </View>
-        <T v="callout" ink="muted" style={{ flex: 1 }}>
-          {hint}
-        </T>
+    <View style={styles.stepRow}>
+      <View style={[styles.stepNum, { backgroundColor: done ? c.greenWash : c.surface2 }]}>
+        {done ? (
+          <Ionicons name="checkmark" size={14} color={c.green} />
+        ) : (
+          <T v="caption" ink="ink2">
+            {n}
+          </T>
+        )}
       </View>
-      {children}
+      <T v="callout" ink={done ? 'ink' : 'muted'} style={{ flex: 1 }}>
+        {text}
+      </T>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  stepHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 2 },
+  steps: { borderRadius: radii.lg, padding: 14, gap: 10 },
+  stepRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  again: { alignSelf: 'center', minHeight: 44, justifyContent: 'center' },
   stepNum: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   bar: { flexDirection: 'row', justifyContent: 'flex-end', minHeight: 52, alignItems: 'center' },
   barButton: { minWidth: 64, minHeight: 44, justifyContent: 'center', alignItems: 'flex-end' },
@@ -230,7 +253,7 @@ const styles = StyleSheet.create({
   tick: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   cardDue: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radii.lg, borderWidth: 1.5, padding: 12, marginBottom: 14 },
   given: { minHeight: 44, paddingHorizontal: 12, borderRadius: 12, justifyContent: 'center' },
-  actions: { gap: 16, marginTop: 18 },
+  actions: { gap: 12, marginTop: 18 },
   void: { borderRadius: radii.lg, padding: 14, gap: 10, marginTop: 18 },
   reason: { minHeight: 48, borderRadius: 12, paddingHorizontal: 12, fontFamily: inter.regular, fontSize: 16 },
   voidButtons: { flexDirection: 'row', gap: 10 },
