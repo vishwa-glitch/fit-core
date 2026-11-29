@@ -103,7 +103,7 @@ export function monthLabel(iso: string): string {
 }
 
 /**
- * Rupees with Indian digit grouping: Rs 1,600 / Rs 40,000 / Rs 1,00,000.
+ * Rupees with Indian digit grouping: ₹1,600 / ₹40,000 / ₹1,00,000.
  * Hand-rolled rather than Intl so the phone and the browser group identically.
  */
 export function rs(amount: number): string {
@@ -112,7 +112,7 @@ export function rs(amount: number): string {
   const last3 = digits.slice(-3);
   const rest = digits.slice(0, -3);
   const grouped = rest ? `${rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',')},${last3}` : last3;
-  return `${amount < 0 ? '-' : ''}Rs ${grouped}`;
+  return `${amount < 0 ? '-' : ''}₹${grouped}`;
 }
 
 export function paid(member: Member): number {

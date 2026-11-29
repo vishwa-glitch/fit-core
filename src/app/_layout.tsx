@@ -1,24 +1,50 @@
 /**
- * Milestone 1 shell: a plain stack, paper background, no tabs.
- *
- * The design direction is a counter sheet, not a dashboard of widgets: one
- * column, no bottom tab bar to learn. Login arrives in milestone 2.
+ * Root shell: loads Inter before the first paint (so text never flashes in the
+ * system font), follows the phone's light/dark setting, and hosts the stack.
  */
 
+import {
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+  useFonts,
+} from '@expo-google-fonts/inter';
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { color } from '@/theme';
+import { useTheme } from '@/theme';
+
+SplashScreen.preventAutoHideAsync().catch(() => {
+  // Already hidden (fast refresh on web): nothing to do.
+});
 
 export default function RootLayout() {
+  const { c, dark } = useTheme();
+  const [loaded, error] = useFonts({
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+  });
+
+  useEffect(() => {
+    if (loaded || error) SplashScreen.hideAsync().catch(() => {});
+  }, [loaded, error]);
+
+  // A font error falls through to the system font rather than a blank app.
+  if (!loaded && !error) return null;
+
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
+      <StatusBar style={dark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
           headerShown: false,
-          contentStyle: { backgroundColor: color.paper },
+          contentStyle: { backgroundColor: c.bg },
         }}
       >
         <Stack.Screen name="index" />
@@ -30,4 +56,3 @@ export default function RootLayout() {
     </SafeAreaProvider>
   );
 }
-
