@@ -12,8 +12,9 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, Field, Screen, Segmented, T } from '@/components/ui';
-import { PLAN_LABEL, PLANS, PLAN_MONTHS, addMonths, rs, shiftDays, shortDate, todayLocal, type Plan } from '@/data/model';
-import { DEFAULT_BRANCH_ID, FEES, GYM_NAME, branchName } from '@/data/seed';
+import { PLAN_LABEL, PLANS, PLAN_MONTHS, addMonths, rs, shiftDays, shortDate, type Plan } from '@/data/model';
+import { FEES } from '@/data/seed';
+import { useBranchName, useStore } from '@/data/store';
 import { radii, useTheme } from '@/theme';
 
 type Start = 'today' | 'yesterday' | 'other';
@@ -22,7 +23,8 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 export default function AddScreen() {
   const { c } = useTheme();
-  const today = todayLocal();
+  const { today, gymName } = useStore();
+  const branch = useBranchName();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [start, setStart] = useState<Start>('today');
@@ -54,7 +56,7 @@ export default function AddScreen() {
       </View>
 
       <T v="callout" ink="muted" style={styles.where}>
-        {GYM_NAME} · {branchName(DEFAULT_BRANCH_ID)}
+        {gymName} · {branch}
       </T>
 
       <View style={[styles.card, { backgroundColor: c.surface }]}>

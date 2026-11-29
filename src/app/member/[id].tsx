@@ -12,7 +12,7 @@ import { statusChip } from '@/components/member-row';
 import { Avatar, Chip, Empty, Group, KeyValue, Screen, SectionHeader, T } from '@/components/ui';
 import { reminderText, waLink } from '@/data/messages';
 import { PLAN_LABEL, balance, paid, paymentsDesc, rs, shortDate } from '@/data/model';
-import { DEFAULT_BRANCH_ID, GYM_NAME, SEED_MEMBERS, TODAY, branchName } from '@/data/seed';
+import { useBranchName, useStore } from '@/data/store';
 import { radii, useTheme } from '@/theme';
 
 function BackButton() {
@@ -54,7 +54,9 @@ export default function MemberScreen() {
   const { c } = useTheme();
   const params = useLocalSearchParams<{ id?: string }>();
   const id = typeof params.id === 'string' ? params.id : '';
-  const member = SEED_MEMBERS.find((m) => m.id === id);
+  const { members, today, gymName, endingWithin } = useStore();
+  const member = members.find((m) => m.id === id);
+  const branch = useBranchName(member?.branchId);
 
   if (!member) {
     return (
@@ -65,11 +67,11 @@ export default function MemberScreen() {
     );
   }
 
-  const place = `${GYM_NAME} · ${branchName(member.branchId ?? DEFAULT_BRANCH_ID)}`;
+  const place = `${gymName} · ${branch}`;
   const due = balance(member);
   const paidSoFar = paid(member);
   const progress = member.fee > 0 ? Math.min(1, paidSoFar / member.fee) : 1;
-  const chip = statusChip(member, TODAY);
+  const chip = statusChip(member, today, endingWithin);
   const payments = paymentsDesc(member);
 
   return (
@@ -94,7 +96,7 @@ export default function MemberScreen() {
         <Action
           icon="logo-whatsapp"
           label="WhatsApp"
-          onPress={() => Linking.openURL(waLink(member.phone, reminderText(member, place, TODAY)))}
+          onPress={() => Linking.openURL(waLink(member.phone, reminderText(member, place, today)))}
         />
       </View>
 

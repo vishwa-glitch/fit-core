@@ -6,6 +6,7 @@
  * per screen plus one display size for the hero number.
  */
 
+import { createContext, useContext } from 'react';
 import { useColorScheme } from 'react-native';
 
 export type Palette = {
@@ -135,8 +136,16 @@ export const radii = { sm: 10, md: 14, lg: 18, xl: 22, sheet: 28, pill: 999 };
 /** Numbers should not shift width as digits change. */
 export const tabular = { fontVariant: ['tabular-nums' as const] };
 
+export type Appearance = 'dark' | 'light' | 'system';
+
+/** Decision 21: FitCore opens dark unless the gym switches it in Settings. */
+export const DEFAULT_APPEARANCE: Appearance = 'dark';
+
+export const AppearanceContext = createContext<Appearance>(DEFAULT_APPEARANCE);
+
 export function useTheme(): { c: Palette; dark: boolean } {
+  const choice = useContext(AppearanceContext);
   const scheme = useColorScheme();
-  const isDark = scheme === 'dark';
+  const isDark = choice === 'dark' || (choice === 'system' && scheme === 'dark');
   return { c: isDark ? dark : light, dark: isDark };
 }

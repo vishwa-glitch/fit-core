@@ -7,18 +7,19 @@ import { StyleSheet, View } from 'react-native';
 
 import { Group, LargeTitle, Screen, SectionHeader, T, TopBar } from '@/components/ui';
 import { monthLabel, perBranch, rollup, rs } from '@/data/model';
-import { BRANCHES, GYM_NAME, SEED_MEMBERS, TODAY } from '@/data/seed';
+import { useStore } from '@/data/store';
 import { radii, useTheme } from '@/theme';
 
 export default function OwnerScreen() {
   const { c } = useTheme();
-  const all = rollup(SEED_MEMBERS, TODAY);
-  const branches = perBranch(SEED_MEMBERS, BRANCHES, TODAY);
+  const { members, branches: branchList, today, gymName, endingWithin } = useStore();
+  const all = rollup(members, today, endingWithin);
+  const branches = perBranch(members, branchList, today, endingWithin);
 
   return (
     <Screen>
-      <TopBar place={`${GYM_NAME} · All branches`} />
-      <LargeTitle title="Owner" sub={`${monthLabel(TODAY)} · ${BRANCHES.length} branches`} />
+      <TopBar place={`${gymName} · All branches`} />
+      <LargeTitle title="Owner" sub={`${monthLabel(today)} · ${branchList.length} branches`} />
 
       <View style={[styles.hero, { backgroundColor: c.surface }]}>
         <T v="footnote" ink="muted">
@@ -28,7 +29,7 @@ export default function OwnerScreen() {
           {rs(all.collectedMonth)}
         </T>
         <T v="callout" ink="muted" num>
-          {all.collectedMonthCount} payments across {BRANCHES.length} branches
+          {all.collectedMonthCount} payments across {branchList.length} branches
         </T>
       </View>
 

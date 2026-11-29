@@ -11,7 +11,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { MemberRow } from '@/components/member-row';
 import { Empty, Group, LargeTitle, Screen, Segmented, TopBar, noWebOutline } from '@/components/ui';
 import { endingSoon, expired, owes, type Member } from '@/data/model';
-import { DEFAULT_BRANCH_ID, GYM_NAME, SEED_MEMBERS, TODAY, branchName } from '@/data/seed';
+import { useBranchMembers, useBranchName, useStore } from '@/data/store';
 import { inter, radii, useTheme } from '@/theme';
 
 type Filter = 'all' | 'ended' | 'owing' | 'ending';
@@ -27,14 +27,14 @@ function isFilter(value: unknown): value is Filter {
   return value === 'all' || value === 'ended' || value === 'owing' || value === 'ending';
 }
 
-function matches(member: Member, filter: Filter): boolean {
+function matches(member: Member, filter: Filter, today: string, within: number): boolean {
   switch (filter) {
     case 'ended':
-      return expired(member, TODAY);
+      return expired(member, today);
     case 'owing':
       return owes(member);
     case 'ending':
-      return endingSoon(member, TODAY);
+      return endingSoon(member, today, within);
     default:
       return true;
   }
@@ -51,18 +51,19 @@ export default function MembersScreen() {
     if (isFilter(params.filter)) setFilter(params.filter);
   }, [params.filter]);
 
-  const branch = branchName(DEFAULT_BRANCH_ID);
-  const place = `${GYM_NAME} · ${branch}`;
-  const all = SEED_MEMBERS.filter((m) => m.branchId === DEFAULT_BRANCH_ID);
+  const { today, gymName, endingWithin } = useStore();
+  const branch = useBranchName();
+  const place = `${gymName} · ${branch}`;
+  const all = useBranchMembers();
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     const digits = q.replace(/\D/g, '');
     return all
-      .filter((m) => matches(m, filter))
+      .filter((m) => matches(m, filter, today, endingWithin))
       .filter((m) => !q || m.name.toLowerCase().includes(q) || (digits.length > 0 && m.phone.includes(digits)))
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [all, filter, query]);
+  }, [all, filter, query, today, endingWithin]);
 
   return (
     <Screen>
@@ -88,7 +89,7 @@ export default function MembersScreen() {
 
       <Group>
         {shown.length > 0 ? (
-          shown.map((m) => <MemberRow key={m.id} member={m} today={TODAY} gym={place} />)
+          shown.map((m) => <MemberRow key={m.id} member={m} today={today} gym={place} />)
         ) : (
           <Empty icon="search-outline" title="No one here" sub="Try another name, number or filter." />
         )}

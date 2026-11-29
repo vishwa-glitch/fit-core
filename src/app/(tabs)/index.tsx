@@ -11,7 +11,7 @@ import { MemberRow } from '@/components/member-row';
 import { Empty, Group, LargeTitle, Screen, SectionHeader, T, TopBar, toneColors, type Tone } from '@/components/ui';
 import type { Member } from '@/data/model';
 import { attention, longDate, rollup, rs } from '@/data/model';
-import { DEFAULT_BRANCH_ID, GYM_NAME, SEED_MEMBERS, TODAY, branchName } from '@/data/seed';
+import { useBranchMembers, useBranchName, useStore } from '@/data/store';
 import { radii, useTheme } from '@/theme';
 
 /** Ended first, then money owed, then ending soon; each member once. */
@@ -26,17 +26,18 @@ function needsACall(groups: ReturnType<typeof attention>): Member[] {
 
 export default function TodayScreen() {
   const { c } = useTheme();
-  const branch = branchName(DEFAULT_BRANCH_ID);
-  const members = SEED_MEMBERS.filter((m) => m.branchId === DEFAULT_BRANCH_ID);
-  const groups = attention(members, TODAY);
-  const totals = rollup(members, TODAY);
+  const { today, gymName, endingWithin } = useStore();
+  const branch = useBranchName();
+  const members = useBranchMembers();
+  const groups = attention(members, today, endingWithin);
+  const totals = rollup(members, today, endingWithin);
   const list = needsACall(groups);
-  const place = `${GYM_NAME} · ${branch}`;
+  const place = `${gymName} · ${branch}`;
 
   return (
     <Screen>
       <TopBar place={place} />
-      <LargeTitle title="Today" sub={longDate(TODAY)} />
+      <LargeTitle title="Today" sub={longDate(today)} />
 
       <View style={[styles.hero, { backgroundColor: c.surface }]}>
         <T v="footnote" ink="muted">
@@ -60,14 +61,14 @@ export default function TodayScreen() {
       <View style={styles.tiles}>
         <Tile n={groups.ended.length} title="Plan ended" sub="call to renew" tone="red" filter="ended" />
         <Tile n={groups.owing.length} title="Owe money" sub={`${rs(totals.outstanding)} due`} tone="amber" filter="owing" />
-        <Tile n={groups.ending.length} title="Ending soon" sub="next 7 days" tone="blue" filter="ending" />
+        <Tile n={groups.ending.length} title="Ending soon" sub={`next ${endingWithin} days`} tone="blue" filter="ending" />
       </View>
 
       <SectionHeader title="Needs a call" action="All members" onAction={() => router.navigate('/members')} />
       {list.length > 0 ? (
         <Group>
           {list.map((m) => (
-            <MemberRow key={m.id} member={m} today={TODAY} gym={place} />
+            <MemberRow key={m.id} member={m} today={today} gym={place} />
           ))}
         </Group>
       ) : (

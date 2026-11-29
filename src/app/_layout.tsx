@@ -16,6 +16,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { StoreProvider } from '@/data/store';
 import { useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {
@@ -23,7 +24,6 @@ SplashScreen.preventAutoHideAsync().catch(() => {
 });
 
 export default function RootLayout() {
-  const { c, dark } = useTheme();
   const [loaded, error] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
@@ -40,6 +40,18 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
+      <StoreProvider>
+        <Shell />
+      </StoreProvider>
+    </SafeAreaProvider>
+  );
+}
+
+/** Inside the store, so the saved appearance reaches the status bar and the stack. */
+function Shell() {
+  const { c, dark } = useTheme();
+  return (
+    <>
       <StatusBar style={dark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
@@ -51,6 +63,6 @@ export default function RootLayout() {
         <Stack.Screen name="member/[id]" />
         <Stack.Screen name="add" options={{ presentation: 'modal' }} />
       </Stack>
-    </SafeAreaProvider>
+    </>
   );
 }

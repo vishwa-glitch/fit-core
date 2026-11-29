@@ -9,11 +9,12 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Avatar, Chip, IconButton, T, type Tone } from '@/components/ui';
 import { reminderText, waLink } from '@/data/messages';
 import type { Member } from '@/data/model';
+import { useStore } from '@/data/store';
 import { PLAN_LABEL, balance, daysLeft, rs, shortDate, status } from '@/data/model';
 import { useTheme } from '@/theme';
 
-export function statusChip(member: Member, today: string): { label: string; tone: Tone } {
-  switch (status(member, today)) {
+export function statusChip(member: Member, today: string, within?: number): { label: string; tone: Tone } {
+  switch (status(member, today, within)) {
     case 'expired':
       return { label: 'Ended', tone: 'red' };
     case 'owing':
@@ -53,7 +54,8 @@ export function MemberRow({
   nudge?: boolean;
 }) {
   const { c } = useTheme();
-  const chip = statusChip(member, today);
+  const { endingWithin } = useStore();
+  const chip = statusChip(member, today, endingWithin);
   const due = balance(member);
 
   // The row and the WhatsApp button are siblings, not nested: a button inside
