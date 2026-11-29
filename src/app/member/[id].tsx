@@ -1,207 +1,145 @@
 /**
- * One member: the five notebook columns, then the payment history.
- *
- * The amount-left line is the reason this screen exists, so it gets the
- * headline position rather than being one field among many.
- *
- * Recording a payment is milestone 3. The button says so instead of opening a
- * form that would throw the entry away.
+ * One member (DEMO-SCRIPT beat 2): who they are, what is still due, the plan,
+ * and every payment. Money left is the reason this screen exists, so it sits
+ * in the card under the name, not as one row among many.
  */
 
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
-import { Card, Chip, Eyebrow, Headline, NotYet, Rule, Screen, SectionTitle } from '@/components/counter';
-import {
-  PLAN_LABEL,
-  balance,
-  dayDiff,
-  owes,
-  paid as paidTotal,
-  paymentsDesc,
-  rs,
-  shortDate,
-  statusLabel,
-} from '@/data/model';
-import { SEED_MEMBERS, TODAY, branchName } from '@/data/seed';
-import { color, font, radius, space, tabular } from '@/theme';
+import { statusChip } from '@/components/member-row';
+import { Avatar, Chip, Empty, Group, KeyValue, Screen, SectionHeader, T } from '@/components/ui';
+import { reminderText, waLink } from '@/data/messages';
+import { PLAN_LABEL, balance, paid, paymentsDesc, rs, shortDate } from '@/data/model';
+import { DEFAULT_BRANCH_ID, GYM_NAME, SEED_MEMBERS, TODAY, branchName } from '@/data/seed';
+import { radii, useTheme } from '@/theme';
 
-function Field({ label, value }: { label: string; value: string }) {
+function BackButton() {
+  const { c } = useTheme();
   return (
-    <View style={styles.field}>
-      <Text style={styles.fieldLabel}>{label}</Text>
-      <Text style={styles.fieldValue}>{value}</Text>
-    </View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Back"
+      onPress={() => (router.canGoBack() ? router.back() : router.replace('/members'))}
+      hitSlop={8}
+      style={styles.back}
+    >
+      <Ionicons name="chevron-back" size={26} color={c.accent} />
+      <T v="body" ink="accent">
+        Back
+      </T>
+    </Pressable>
+  );
+}
+
+function Action({ icon, label, onPress }: { icon: 'call' | 'logo-whatsapp'; label: string; onPress: () => void }) {
+  const { c } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.action, { backgroundColor: pressed ? c.surface2 : c.surface }]}
+    >
+      <Ionicons name={icon} size={22} color={c.accent} />
+      <T v="footnote" ink="accent">
+        {label}
+      </T>
+    </Pressable>
   );
 }
 
 export default function MemberScreen() {
+  const { c } = useTheme();
   const params = useLocalSearchParams<{ id?: string }>();
   const id = typeof params.id === 'string' ? params.id : '';
   const member = SEED_MEMBERS.find((m) => m.id === id);
 
   if (!member) {
     return (
-      <Screen>
-        <View style={styles.head}>
-          <Eyebrow>Heartbeat</Eyebrow>
-          <Headline>Member not found</Headline>
-          <Text style={styles.meta}>Nothing in the seeded list matches that link.</Text>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.replace('/members')}
-          style={({ pressed }) => [styles.back, pressed && styles.pressed]}
-        >
-          <Text style={styles.backText}>Back to members</Text>
-        </Pressable>
+      <Screen tabs={false}>
+        <BackButton />
+        <Empty icon="person-outline" title="Member not found" sub="This link does not match anyone on the list." />
       </Screen>
     );
   }
 
-  const owed = balance(member);
-  const isOwed = owes(member);
-  const days = dayDiff(TODAY, member.expiryDate);
+  const place = `${GYM_NAME} · ${branchName(member.branchId ?? DEFAULT_BRANCH_ID)}`;
+  const due = balance(member);
+  const paidSoFar = paid(member);
+  const progress = member.fee > 0 ? Math.min(1, paidSoFar / member.fee) : 1;
+  const chip = statusChip(member, TODAY);
   const payments = paymentsDesc(member);
-  const collected = paidTotal(member);
 
   return (
-    <Screen>
+    <Screen tabs={false}>
+      <BackButton />
+
       <View style={styles.head}>
-        <Eyebrow>{`Heartbeat \u00b7 ${branchName(member.branchId)}`}</Eyebrow>
-        <Headline>{member.name}</Headline>
-        <View style={styles.statusRow}>
-          <Chip
-            label={statusLabel(member, TODAY)}
-            tone={days < 0 ? 'alert' : isOwed ? 'warn' : days <= 7 ? 'accent' : 'muted'}
-          />
-          <Text style={styles.meta}>{member.phone}</Text>
+        <Avatar name={member.name} size={76} />
+        <T v="title" style={styles.name} accessibilityRole="header">
+          {member.name}
+        </T>
+        <T v="callout" ink="muted" num>
+          {member.phone.replace(/(\d{5})(\d{5})/, '$1 $2')}
+        </T>
+        <View style={{ marginTop: 8 }}>
+          <Chip label={chip.label} tone={chip.tone} />
         </View>
       </View>
-
-      <Card>
-        <View style={styles.balance}>
-          <View style={styles.balanceMain}>
-            <Text style={styles.balanceLabel}>{isOwed ? 'Still owed' : 'Settled'}</Text>
-            <Text style={[styles.balanceValue, isOwed && styles.balanceDue]}>{rs(owed)}</Text>
-          </View>
-          <View style={styles.balanceSide}>
-            <Text style={styles.balanceSmall}>{`${rs(collected)} of ${rs(member.fee)} paid`}</Text>
-            <Text style={styles.balanceSmall}>
-              {days < 0
-                ? `ended ${shortDate(member.expiryDate)}`
-                : `runs to ${shortDate(member.expiryDate)}`}
-            </Text>
-          </View>
-        </View>
-      </Card>
 
       <View style={styles.actions}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => {}}
-          style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
-        >
-          <Text style={styles.primaryText}>Record payment</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.back()}
-          style={({ pressed }) => [styles.quiet, pressed && styles.pressed]}
-        >
-          <Text style={styles.quietText}>Back</Text>
-        </Pressable>
+        <Action icon="call" label="Call" onPress={() => Linking.openURL(`tel:${member.phone}`)} />
+        <Action
+          icon="logo-whatsapp"
+          label="WhatsApp"
+          onPress={() => Linking.openURL(waLink(member.phone, reminderText(member, place, TODAY)))}
+        />
       </View>
 
-      <Card tint="white">
-        <Field label="Plan" value={PLAN_LABEL[member.plan]} />
-        <Rule />
-        <Field label="Joined" value={shortDate(member.joinDate)} />
-        <Rule />
-        <Field label="Expires" value={shortDate(member.expiryDate)} />
-        <Rule />
-        <Field label="Amount" value={rs(member.fee)} />
-        <Rule />
-        <Field label="Amount left" value={rs(owed)} />
-      </Card>
+      <View style={[styles.money, { backgroundColor: c.surface }]}>
+        <T v="footnote" ink="muted">
+          {due > 0 ? 'Still due' : 'Plan fee'}
+        </T>
+        <T v="display" ink={due > 0 ? 'red' : 'heroNum'} num style={{ marginTop: 2 }}>
+          {due > 0 ? rs(due) : rs(member.fee)}
+        </T>
+        <View style={[styles.track, { backgroundColor: c.surface2 }]}>
+          <View style={[styles.fill, { width: `${progress * 100}%`, backgroundColor: due > 0 ? c.amber : c.green }]} />
+        </View>
+        <T v="callout" ink="muted" num>
+          {due > 0 ? `${rs(paidSoFar)} of ${rs(member.fee)} paid` : 'Paid in full'}
+        </T>
+      </View>
 
-      <SectionTitle count={payments.length}>Payments</SectionTitle>
-      <Card>
-        {payments.length === 0 ? (
-          <Text style={styles.empty}>Nothing paid on this plan yet.</Text>
+      <SectionHeader title="Plan" />
+      <Group inset={16}>
+        <KeyValue k="Plan" v={PLAN_LABEL[member.plan]} />
+        <KeyValue k="Joined" v={shortDate(member.joinDate)} />
+        <KeyValue k="Valid till" v={shortDate(member.expiryDate)} strong />
+        <KeyValue k="Fee" v={rs(member.fee)} />
+      </Group>
+
+      <SectionHeader title="Payments" />
+      <Group inset={16}>
+        {payments.length > 0 ? (
+          payments.map((p) => <KeyValue key={p.id} k={shortDate(p.date)} v={rs(p.amount)} strong />)
         ) : (
-          payments.map((payment) => (
-            <View key={payment.id} style={styles.paymentRow}>
-              <Text style={styles.paymentDate}>{shortDate(payment.date)}</Text>
-              <Text style={styles.paymentAmount}>{rs(payment.amount)}</Text>
-            </View>
-          ))
+          <Empty icon="wallet-outline" title="No payments yet" />
         )}
-      </Card>
-
-      <NotYet>
-        Milestone 1 is read-only: this payment history comes from seed data. Recording a payment and
-        sending the WhatsApp receipt is milestone 3.
-      </NotYet>
+      </Group>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  head: { gap: space.sm, paddingTop: space.lg },
-  meta: { ...font.small, ...tabular, color: color.muted },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
-
-  balance: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: space.lg },
-  balanceMain: { padding: space.lg, gap: 2, flexGrow: 1 },
-  balanceSide: { padding: space.lg, gap: 2, alignItems: 'flex-end' },
-  balanceLabel: { ...font.micro, color: color.muted, textTransform: 'uppercase', letterSpacing: 0.8 },
-  balanceValue: { ...font.headline, ...tabular, color: color.ink },
-  balanceDue: { color: color.alert },
-  balanceSmall: { ...font.micro, ...tabular, color: color.muted },
-
-  actions: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
-  primary: {
-    backgroundColor: color.accent,
-    borderRadius: radius,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-  },
-  primaryText: { ...font.bodyStrong, color: '#FFFFFF' },
-  quiet: {
-    borderWidth: 1,
-    borderColor: color.ruleStrong,
-    borderRadius: radius,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-  },
-  quietText: { ...font.bodyStrong, color: color.ink2 },
-  back: {
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-    borderColor: color.ruleStrong,
-    borderRadius: radius,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-  },
-  backText: { ...font.bodyStrong, color: color.ink2 },
-
-  field: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.md },
-  fieldLabel: { ...font.small, color: color.muted },
-  fieldValue: { ...font.bodyStrong, ...tabular, color: color.ink },
-
-  paymentRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: color.rule,
-  },
-  paymentDate: { ...font.small, ...tabular, color: color.ink2 },
-  paymentAmount: { ...font.bodyStrong, ...tabular, color: color.ink },
-
-  empty: { ...font.small, color: color.muted, padding: space.lg },
-  pressed: { opacity: 0.6 },
+  back: { flexDirection: 'row', alignItems: 'center', minHeight: 44, alignSelf: 'flex-start', marginLeft: -8, paddingRight: 8 },
+  head: { alignItems: 'center', marginTop: 4, marginBottom: 18 },
+  name: { marginTop: 12, fontSize: 28, lineHeight: 34 },
+  actions: { flexDirection: 'row', gap: 10, marginBottom: 12 },
+  action: { flex: 1, minHeight: 64, borderRadius: radii.lg, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  money: { borderRadius: radii.xl, padding: 20, gap: 6 },
+  track: { height: 8, borderRadius: 4, overflow: 'hidden', marginTop: 8, marginBottom: 2 },
+  fill: { height: 8, borderRadius: 4 },
 });
-

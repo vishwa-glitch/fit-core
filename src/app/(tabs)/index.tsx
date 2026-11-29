@@ -1,0 +1,123 @@
+/**
+ * Today: the screen the owner opens every morning (DEMO-SCRIPT beat 1).
+ * One hero number (money in today), three counts that each open the matching
+ * list, and the people who need a call, most urgent first.
+ */
+
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { MemberRow } from '@/components/member-row';
+import { Empty, Group, LargeTitle, Screen, SectionHeader, T, TopBar, toneColors, type Tone } from '@/components/ui';
+import type { Member } from '@/data/model';
+import { attention, longDate, rollup, rs } from '@/data/model';
+import { DEFAULT_BRANCH_ID, GYM_NAME, SEED_MEMBERS, TODAY, branchName } from '@/data/seed';
+import { radii, useTheme } from '@/theme';
+
+/** Ended first, then money owed, then ending soon; each member once. */
+function needsACall(groups: ReturnType<typeof attention>): Member[] {
+  const seen = new Set<string>();
+  return [...groups.ended, ...groups.owing, ...groups.ending].filter((m) => {
+    if (seen.has(m.id)) return false;
+    seen.add(m.id);
+    return true;
+  });
+}
+
+export default function TodayScreen() {
+  const { c } = useTheme();
+  const branch = branchName(DEFAULT_BRANCH_ID);
+  const members = SEED_MEMBERS.filter((m) => m.branchId === DEFAULT_BRANCH_ID);
+  const groups = attention(members, TODAY);
+  const totals = rollup(members, TODAY);
+  const list = needsACall(groups);
+  const place = `${GYM_NAME} · ${branch}`;
+
+  return (
+    <Screen>
+      <TopBar place={place} />
+      <LargeTitle title="Today" sub={longDate(TODAY)} />
+
+      <View style={[styles.hero, { backgroundColor: c.surface }]}>
+        <T v="footnote" ink="muted">
+          Collected today
+        </T>
+        <T v="display" ink="heroNum" num style={styles.heroNum}>
+          {rs(totals.collectedToday)}
+        </T>
+        <View style={styles.heroFoot}>
+          <T v="callout" ink="muted">
+            {totals.collectedTodayCount} {totals.collectedTodayCount === 1 ? 'payment' : 'payments'}
+          </T>
+          <View style={[styles.heroChip, { backgroundColor: c.surface2 }]}>
+            <T v="footnote" num>
+              This month {rs(totals.collectedMonth)}
+            </T>
+          </View>
+        </View>
+      </View>
+
+      <View style={styles.tiles}>
+        <Tile n={groups.ended.length} title="Plan ended" sub="call to renew" tone="red" filter="ended" />
+        <Tile n={groups.owing.length} title="Owe money" sub={`${rs(totals.outstanding)} due`} tone="amber" filter="owing" />
+        <Tile n={groups.ending.length} title="Ending soon" sub="next 7 days" tone="blue" filter="ending" />
+      </View>
+
+      <SectionHeader title="Needs a call" action="All members" onAction={() => router.navigate('/members')} />
+      {list.length > 0 ? (
+        <Group>
+          {list.map((m) => (
+            <MemberRow key={m.id} member={m} today={TODAY} gym={place} />
+          ))}
+        </Group>
+      ) : (
+        <Group>
+          <Empty icon="checkmark-circle-outline" title="All clear" sub="No dues and no plans ending this week." />
+        </Group>
+      )}
+    </Screen>
+  );
+}
+
+function Tile({
+  n,
+  title,
+  sub,
+  tone,
+  filter,
+}: {
+  n: number;
+  title: string;
+  sub: string;
+  tone: Tone;
+  filter: 'ended' | 'owing' | 'ending';
+}) {
+  const { c } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${n} ${title}, ${sub}`}
+      onPress={() => router.navigate({ pathname: '/members', params: { filter } })}
+      style={({ pressed }) => [styles.tile, { backgroundColor: pressed ? c.surface2 : c.surface }]}
+    >
+      <T v="title" num style={{ color: toneColors(c, tone).fg, fontSize: 26, lineHeight: 30 }}>
+        {n}
+      </T>
+      <T v="footnote" numberOfLines={1}>
+        {title}
+      </T>
+      <T v="caption" ink="muted" numberOfLines={1} num>
+        {sub}
+      </T>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  hero: { borderRadius: radii.xl, padding: 20 },
+  heroNum: { marginTop: 4, marginBottom: 6 },
+  heroFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
+  heroChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: radii.pill },
+  tiles: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  tile: { flex: 1, borderRadius: radii.lg, paddingHorizontal: 12, paddingVertical: 14, gap: 1, minHeight: 96 },
+});

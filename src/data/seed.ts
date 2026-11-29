@@ -24,6 +24,9 @@ export const BRANCHES: Branch[] = [
   { id: 'b5', name: 'Branch 5' },
 ];
 
+/** The gym's name as staff and members say it. Text only: FitCore is the brand (decision 14). */
+export const GYM_NAME = 'Heartbeat';
+
 export const DEFAULT_BRANCH_ID = 'b3';
 
 type Spec = {

@@ -65,7 +65,7 @@ export const light: Palette = {
   avatarInk: '#0A6244',
   btn2Bg: '#E6E6EB',
   btn2Ink: '#111113',
-  tabBar: 'rgba(249,249,251,0.96)',
+  tabBar: '#F9F9FB',
   dim: 'rgba(0,0,0,0.32)',
   whatsapp: '#178A43',
   whatsappInk: '#FFFFFF',
@@ -98,7 +98,7 @@ export const dark: Palette = {
   avatarInk: '#D4FF3A',
   btn2Bg: '#2C2C2E',
   btn2Ink: '#F5F5F7',
-  tabBar: 'rgba(22,22,24,0.96)',
+  tabBar: '#161618',
   dim: 'rgba(0,0,0,0.6)',
   whatsapp: '#25D366',
   whatsappInk: '#0B0B0C',
@@ -140,37 +140,3 @@ export function useTheme(): { c: Palette; dark: boolean } {
   const isDark = scheme === 'dark';
   return { c: isDark ? dark : light, dark: isDark };
 }
-
-/**
- * Legacy flat names kept only until step 3 restyles every screen; the old
- * components read these. Deleted in step 3.
- */
-export const radius = 8;
-
-export const color = {
-  paper: light.bg,
-  card: light.surface,
-  ink: light.ink,
-  ink2: light.ink2,
-  muted: light.muted,
-  rule: '#DFE3DB',
-  ruleStrong: '#C7CEC4',
-  accent: light.accent,
-  accentInk: '#0A6244',
-  accentWash: light.accentWash,
-  warn: light.amber,
-  warnWash: light.amberWash,
-  alert: light.red,
-  alertWash: light.redWash,
-};
-
-export const font = {
-  eyebrow: { fontSize: 11, fontWeight: '700' as const, letterSpacing: 1.2 },
-  headline: { fontSize: 28, fontWeight: '700' as const, letterSpacing: -0.4, lineHeight: 33 },
-  title: { fontSize: 20, fontWeight: '700' as const, letterSpacing: -0.2, lineHeight: 26 },
-  body: { fontSize: 15, fontWeight: '400' as const, lineHeight: 21 },
-  bodyStrong: { fontSize: 15, fontWeight: '600' as const, lineHeight: 21 },
-  small: { fontSize: 13, fontWeight: '400' as const, lineHeight: 18 },
-  smallStrong: { fontSize: 13, fontWeight: '600' as const, lineHeight: 18 },
-  micro: { fontSize: 12, fontWeight: '500' as const, lineHeight: 16 },
-};

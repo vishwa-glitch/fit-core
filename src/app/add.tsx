@@ -1,228 +1,173 @@
 /**
- * Add member - the form a staff member would fill at the desk.
+ * New member (DEMO-SCRIPT beat 5: under 30 seconds, both thumbs). Name, phone,
+ * start day, plan. The end date is worked out live so staff can check it by eye.
  *
- * Milestone 1 stubs the screen: fields, plan choice, the computed expiry date,
- * and a submit button that says plainly it is not wired yet. Saving needs the
- * store (milestone 2); adding the member and renewing early is milestone 4.
- *
- * The expiry date is computed live from the join date and the plan, because
- * that arithmetic is the thing worth checking by eye on the demo.
+ * Saving is wired in phase 3 of fitcore/PLAN-2026-11-29-revamp-mvp.md; until
+ * then Save says so plainly instead of pretending.
  */
 
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Card, Eyebrow, Headline, NotYet, Screen } from '@/components/counter';
-import {
-  PLAN_LABEL,
-  PLANS,
-  PLAN_MONTHS,
-  addMonths,
-  rs,
-  shortDate,
-  todayLocal,
-  type Plan,
-} from '@/data/model';
-import { DEFAULT_BRANCH_ID, FEES, branchName } from '@/data/seed';
-import { color, font, radius, space } from '@/theme';
+import { Button, Field, Screen, Segmented, T } from '@/components/ui';
+import { PLAN_LABEL, PLANS, PLAN_MONTHS, addMonths, rs, shiftDays, shortDate, todayLocal, type Plan } from '@/data/model';
+import { DEFAULT_BRANCH_ID, FEES, GYM_NAME, branchName } from '@/data/seed';
+import { radii, useTheme } from '@/theme';
+
+type Start = 'today' | 'yesterday' | 'other';
+
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 export default function AddScreen() {
+  const { c } = useTheme();
+  const today = todayLocal();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [joinDate, setJoinDate] = useState(todayLocal());
+  const [start, setStart] = useState<Start>('today');
+  const [other, setOther] = useState(today);
   const [plan, setPlan] = useState<Plan>('monthly');
+  const [tried, setTried] = useState(false);
 
-  const expiry = useMemo(() => {
-    // A malformed date would make setUTCMonth produce NaN; fall back to today.
-    const safe = /^\d{4}-\d{2}-\d{2}$/.test(joinDate) ? joinDate : todayLocal();
-    return addMonths(safe, PLAN_MONTHS[plan]);
-  }, [joinDate, plan]);
+  const startDate = start === 'today' ? today : start === 'yesterday' ? shiftDays(today, -1) : other;
+  const dateOk = ISO.test(startDate) && !Number.isNaN(Date.parse(startDate));
+  const ends = useMemo(() => (dateOk ? addMonths(startDate, PLAN_MONTHS[plan]) : null), [dateOk, startDate, plan]);
 
-  const canSubmit = name.trim().length > 1 && phone.trim().length >= 10;
+  const digits = phone.replace(/\D/g, '');
+  const nameOk = name.trim().length > 1;
+  const phoneOk = digits.length === 10;
+  const ready = nameOk && phoneOk && dateOk;
+
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   return (
-    <Screen>
-      <View style={styles.head}>
-        <Eyebrow>{`Heartbeat \u00b7 ${branchName(DEFAULT_BRANCH_ID)}`}</Eyebrow>
-        <Headline>Add member</Headline>
-        <Text style={styles.meta}>Name, plan, and the date he pays from. Nothing else.</Text>
+    <Screen tabs={false}>
+      <View style={styles.bar}>
+        <Pressable accessibilityRole="button" onPress={close} hitSlop={8} style={styles.barButton}>
+          <T v="body" ink="accent">
+            Cancel
+          </T>
+        </Pressable>
+        <T v="headline">New member</T>
+        <View style={styles.barButton} />
       </View>
 
-      <Card tint="white">
-        <View style={styles.body}>
-          <View style={styles.field}>
-            <Text style={styles.label}>Name</Text>
-            <TextInput
-              value={name}
-              onChangeText={setName}
-              placeholder="Ravi Kumar"
-              placeholderTextColor={color.muted}
-              autoCapitalize="words"
-              style={styles.input}
-              accessibilityLabel="Member name"
-            />
-          </View>
+      <T v="callout" ink="muted" style={styles.where}>
+        {GYM_NAME} · {branchName(DEFAULT_BRANCH_ID)}
+      </T>
 
-          <View style={styles.field}>
-            <Text style={styles.label}>Phone</Text>
-            <TextInput
-              value={phone}
-              onChangeText={setPhone}
-              placeholder="98490 12345"
-              placeholderTextColor={color.muted}
-              keyboardType="phone-pad"
-              style={styles.input}
-              accessibilityLabel="Member phone number"
-            />
-          </View>
+      <View style={[styles.card, { backgroundColor: c.surface }]}>
+        <Field
+          label="Name"
+          value={name}
+          onChangeText={setName}
+          placeholder="Full name"
+          autoCapitalize="words"
+          autoFocus
+          accessibilityLabel="Member name"
+        />
+        <Field
+          label="Phone"
+          value={phone}
+          onChangeText={setPhone}
+          placeholder="10-digit mobile"
+          keyboardType="phone-pad"
+          maxLength={14}
+          accessibilityLabel="Member phone number"
+        />
+        {tried && !phoneOk ? (
+          <T v="footnote" ink="red">
+            Phone needs 10 digits ({digits.length} now).
+          </T>
+        ) : null}
 
-          <View style={styles.field}>
-            <Text style={styles.label}>Joined</Text>
-            <TextInput
-              value={joinDate}
-              onChangeText={setJoinDate}
-              placeholder="2026-11-29"
-              placeholderTextColor={color.muted}
-              autoCapitalize="none"
-              style={styles.input}
-              accessibilityLabel="Join date, year dash month dash day"
-            />
-          </View>
-
-          <View style={styles.field}>
-            <Text style={styles.label}>Plan</Text>
-            <View style={styles.plans}>
-              {PLANS.map((option) => {
-                const active = option === plan;
-                return (
-                  <Pressable
-                    key={option}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    onPress={() => setPlan(option)}
-                    style={({ pressed }) => [
-                      styles.plan,
-                      active && styles.planActive,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Text style={[styles.planText, active && styles.planTextActive]}>
-                      {PLAN_LABEL[option]}
-                    </Text>
-                    <Text style={[styles.planFee, active && styles.planTextActive]}>
-                      {rs(FEES[option])}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-
-          <View style={styles.summary}>
-            <Text style={styles.summaryLabel}>Expires</Text>
-            <Text style={styles.summaryValue}>{shortDate(expiry)}</Text>
-            <Text style={styles.summaryHint}>
-              {`${rs(FEES[plan])} for ${PLAN_LABEL[plan].toLowerCase()}, worked out from the join date`}
-            </Text>
-          </View>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ disabled: true }}
-            disabled
-            onPress={() => {}}
-            style={styles.submitDisabled}
-          >
-            <Text style={[styles.submitText, styles.submitTextDisabled]}>Save member</Text>
-          </Pressable>
-          <Text style={styles.meta}>
-            {canSubmit
-              ? 'Ready to save \u2014 the store arrives in milestone 2.'
-              : 'Enter a name and a 10-digit phone number.'}
-          </Text>
+        <View style={{ gap: 6 }}>
+          <T v="footnote" ink="muted">
+            Starts
+          </T>
+          <Segmented
+            options={[
+              { key: 'today', label: 'Today' },
+              { key: 'yesterday', label: 'Yesterday' },
+              { key: 'other', label: 'Other day' },
+            ]}
+            value={start}
+            onChange={setStart}
+          />
+          {start === 'other' ? (
+            <Field label="Date (YYYY-MM-DD)" value={other} onChangeText={setOther} autoCapitalize="none" />
+          ) : null}
         </View>
-      </Card>
 
-      <NotYet>
-        This form does not save yet. Milestone 2 adds the local store, and milestone 4 finishes adding
-        a member and renewing early.
-      </NotYet>
+        <View style={{ gap: 6 }}>
+          <T v="footnote" ink="muted">
+            Plan
+          </T>
+          <View style={styles.plans}>
+            {PLANS.map((p) => {
+              const on = p === plan;
+              return (
+                <Pressable
+                  key={p}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => setPlan(p)}
+                  style={[
+                    styles.plan,
+                    { backgroundColor: on ? c.accentWash : c.surface2, borderColor: on ? c.accent : 'transparent' },
+                  ]}
+                >
+                  <T v="headline" style={{ fontSize: 15 }}>
+                    {PLAN_LABEL[p]}
+                  </T>
+                  <T v="callout" ink={on ? 'ink2' : 'muted'} num>
+                    {rs(FEES[p])}
+                  </T>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
 
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.back()}
-        style={({ pressed }) => [styles.back, pressed && styles.pressed]}
-      >
-        <Text style={styles.backText}>Cancel</Text>
-      </Pressable>
+        <View style={[styles.summary, { backgroundColor: c.surface2 }]}>
+          <Ionicons name="calendar-outline" size={22} color={c.ink2} />
+          <View style={{ flex: 1 }}>
+            <T v="footnote" ink="muted">
+              Valid till
+            </T>
+            <T v="headline" num>
+              {ends ? shortDate(ends) : 'Check the date'}
+            </T>
+          </View>
+          <T v="headline" num>
+            {rs(FEES[plan])}
+          </T>
+        </View>
+      </View>
+
+      <View style={styles.footer}>
+        {tried && ready ? (
+          <View style={[styles.notice, { backgroundColor: c.blueWash }]}>
+            <T v="callout" ink="blue">
+              Not saved: this preview build does not store members yet.
+            </T>
+          </View>
+        ) : null}
+        <Button label="Save member" onPress={() => setTried(true)} disabled={!nameOk} />
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  head: { gap: space.sm, paddingTop: space.lg },
-  meta: { ...font.small, color: color.muted },
-  body: { padding: space.lg, gap: space.lg },
-  field: { gap: space.xs },
-  label: { ...font.micro, color: color.muted, textTransform: 'uppercase', letterSpacing: 0.8 },
-  input: {
-    ...font.body,
-    color: color.ink,
-    backgroundColor: color.paper,
-    borderWidth: 1,
-    borderColor: color.rule,
-    borderRadius: radius,
-    paddingHorizontal: space.md,
-    paddingVertical: space.md,
-  },
-  plans: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
-  plan: {
-    flexGrow: 1,
-    minWidth: 96,
-    gap: 2,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    borderRadius: radius,
-    borderWidth: 1,
-    borderColor: color.rule,
-    backgroundColor: color.paper,
-  },
-  planActive: { backgroundColor: color.accentWash, borderColor: color.accent },
-  planText: { ...font.smallStrong, color: color.ink2 },
-  planFee: { ...font.micro, color: color.muted },
-  planTextActive: { color: color.accentInk },
-  summary: {
-    gap: 2,
-    padding: space.md,
-    borderRadius: radius,
-    backgroundColor: color.accentWash,
-  },
-  summaryLabel: { ...font.micro, color: color.accentInk, textTransform: 'uppercase', letterSpacing: 0.8 },
-  summaryValue: { ...font.title, color: color.accentInk },
-  summaryHint: { ...font.micro, color: color.accentInk },
-  submitDisabled: {
-    borderRadius: radius,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-    alignItems: 'center',
-    backgroundColor: '#EAEDE5',
-    borderWidth: 1,
-    borderColor: color.rule,
-  },
-  submitText: { ...font.bodyStrong, color: '#FFFFFF' },
-  // White on the old #B9C2BA wash measured 1.8:1. Muted ink on the same light
-  // wash reads at ~4.6:1 and still looks plainly not-tappable.
-  submitTextDisabled: { color: color.muted },
-  back: {
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-    borderColor: color.ruleStrong,
-    borderRadius: radius,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-  },
-  backText: { ...font.bodyStrong, color: color.ink2 },
-  pressed: { opacity: 0.6 },
+  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 52 },
+  barButton: { minWidth: 64, minHeight: 44, justifyContent: 'center' },
+  where: { textAlign: 'center', marginBottom: 14 },
+  card: { borderRadius: radii.xl, padding: 16, gap: 16 },
+  plans: { flexDirection: 'row', gap: 8 },
+  plan: { flex: 1, borderRadius: radii.md, paddingVertical: 12, paddingHorizontal: 10, borderWidth: 1.5, gap: 2, minHeight: 64 },
+  summary: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radii.md, padding: 14 },
+  footer: { marginTop: 16, gap: 10 },
+  notice: { borderRadius: radii.md, padding: 12 },
 });
-

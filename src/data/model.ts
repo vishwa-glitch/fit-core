@@ -96,6 +96,18 @@ export function shortDate(iso: string): string {
   return `${date.getUTCDate()} ${MONTH_NAMES[date.getUTCMonth()]}`;
 }
 
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTH_LONG = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+/** `Sunday, 29 November` - the Today screen's subtitle. */
+export function longDate(iso: string): string {
+  const date = parseDate(iso);
+  return `${DAY_NAMES[date.getUTCDay()]}, ${date.getUTCDate()} ${MONTH_LONG[date.getUTCMonth()]}`;
+}
+
 /** `Nov 2026` */
 export function monthLabel(iso: string): string {
   const date = parseDate(iso);

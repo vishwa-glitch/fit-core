@@ -47,11 +47,9 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: c.bg },
         }}
       >
-        <Stack.Screen name="index" />
-        <Stack.Screen name="members" />
+        <Stack.Screen name="(tabs)" />
         <Stack.Screen name="member/[id]" />
         <Stack.Screen name="add" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="owner" />
       </Stack>
     </SafeAreaProvider>
   );
