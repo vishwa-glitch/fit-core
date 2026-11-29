@@ -1,94 +1,95 @@
-# Fitcore
+# FitCore
 
-A counter-sheet membership register for a small gym's front desk. The first inch
-of the screen answers two questions: **who owes money, and whose plan has run
-out.** Everything else — the full member list, one member's five notebook
-columns, recording a payment — stays one or two taps away.
+Membership and payments for a gym's front desk, on the phone the staff already
+carry. The first screen answers what the desk has to act on today — who has
+ended, who owes money, who ends this week — and every member, payment and
+renewal is saved on the phone.
 
-One Expo (React Native) codebase, two targets: an Android APK for the phone the
-staff actually carry, and the same app running in a browser, which is how it is
-previewed and demoed.
+One Expo (React Native) codebase. The Android app is the product; the web build
+is a preview (it runs on sample data in memory and saves nothing).
 
-> **Status: milestone 1 — UI prototype.** Every screen runs on invented seed data
-> held in memory. There is no database, no login, and nothing is saved; buttons
-> that would write say so instead of pretending. Recording payments, staff login,
-> WhatsApp receipts and the backend are the next milestones.
+> **Status:** feature branch `feat/revamp-mvp`. Records save on the phone
+> (SQLite). Payments, receipts, renewals, add member and voids work. Not built
+> yet: sync between phones (Cloudflare Workers + D1), staff sign-in with PINs,
+> the spreadsheet export, and the paste-a-list importer.
 
-## Screens
+## What it does
 
-| Route | Screen | What it is for |
+| Screen | Route | For |
 | --- | --- | --- |
-| `/` | Counter | Today at one branch: payments to collect, plans that ended, cash taken today. |
-| `/members` | Member list | Everyone at the branch, alphabetically, with a search box and an owing / ended / current filter. |
-| `/member/[id]` | Member | The five notebook columns, the amount still owed, and the payment history. |
-| `/add` | Add member | Name, phone, join date, plan — with the expiry date computed live as you type. |
-| `/owner` | Owner roll-up | Collected this month, outstanding, active and ended members, total and per branch. Read-only, no charts. |
+| Today | `/` | Money collected (today or this month, UPI/cash split), counts of ended / owing / ending soon, and the people who need a call, each with a one-tap WhatsApp reminder. |
+| Members | `/members` | Search by name, phone or card ID number; filter by status. |
+| Member | `/member/[id]` | Balance, plan, every payment (tap for its receipt), Record payment, Renew, "Card not given yet". |
+| Record payment | `/pay/[id]` | Amount, UPI or cash, day, and for a part payment when the rest is promised. |
+| Receipt | `/receipt/[id]` | The membership card, "Give the card now", send on WhatsApp, void with a reason. |
+| Renew | `/renew/[id]` | New plan; starts at the later of today and the current end, so early renewals keep their days. |
+| Add member | `/add` | Name, phone, ID No. (next number pre-filled), start day, plan, money taken now. |
+| Owner | `/owner` | This month across branches and per branch. |
+| Settings | `/settings` | Dark (default) / Light / Match phone; ending-soon window; one-tap WhatsApp card. |
 
-The counter screen is the design argument: a new staff member who has been
-trained for thirty seconds should still know what to do first. So it leads with a
-sentence, not a dashboard of widgets — "4 payments to collect before close" — and
-repeats the same three numbers underneath for anyone who prefers them.
+## Rules worth knowing
 
-## How the numbers work
+All money and date rules are plain functions in `src/data/model.ts` and
+`src/data/dates.ts` (no React Native imports), covered by node tests.
 
-`src/data/model.ts` holds every rule as a plain function, with no React Native
-imports, so it can be loaded and checked without the app bundle.
+- A member has one or more **plan periods** (monthly, 3 months, 6 months, annual);
+  every payment belongs to one period, so a renewal never mixes money between plans.
+- **Months clamp at month end:** 31 Jan + 1 month = 28 Feb (29 in a leap year).
+- **Renewal** starts at the later of today and the current end date.
+- A payment goes to the **oldest period still owing** and can never exceed what
+  that period owes. Payments are **never edited or deleted** — only voided once,
+  with a reason. The database enforces these too (triggers in `src/data/repo.ts`).
+- A part payment carries a **promised-by** date (a week by default); the owing
+  list puts broken promises first.
+- Paid in full → **"Give the card now"** until staff mark the paper card handed over.
 
-- A **plan** is monthly, 3-month or 6-month. `addMonths` does the date arithmetic;
-  it is deliberately naive about month ends, and the one function to change when
-  that policy is decided.
-- **Amount left** is the plan fee minus everything collected on that plan, never
-  below zero. Part payments are normal, so this is the number the desk cares
-  about, not "paid / unpaid".
-- A member gets **one chip** — ended, owing, ending this week or settled — with
-  ended winning, because a lapsed plan is what the desk has to act on. A member
-  can still be both ended *and* owing: the chip says ended, the balance says
-  what is left, and the counter lists them under both headings.
-- Money is formatted with Indian digit grouping by hand (`Rs 1,00,000`) so the
-  phone and the browser group identically.
-- All dates are ISO strings (`YYYY-MM-DD`) compared as text; "today" comes from
-  the desk's own timezone, never UTC.
+## WhatsApp
+
+- Reminders and the text receipt use `wa.me` links: WhatsApp opens with the text
+  filled in, staff press send. No account or approval needed.
+- The receipt card is drawn by the app and captured as a picture
+  (`react-native-view-shot`). "Send on WhatsApp" opens the member's chat with the
+  text receipt; when staff come back to the app, the picture is sent into the same
+  chat (WhatsApp only routes a picture to a number whose chat this phone has opened).
+- `modules/fitcore-whatsapp` is a local Expo module for a one-go send; it is used
+  only when "Display over other apps" is on, and is still being proven on a device.
+- `patches/react-native-share+12.3.1.patch` adds a `directToChat` option; it is
+  re-applied by `npm install` (patch-package).
 
 ## Run it
 
     npm install
-    npx expo start --web      # web app at http://localhost:8081
-    npx expo start            # then press "a" for Android, or scan the QR with Expo Go
+    npm test                  # node tests: rules, seed, receipts, the real SQL on node:sqlite
+    npm run typecheck         # app + test configs
+    npx expo start --web      # web preview (sample data in memory)
 
-`web.output` is `server` in `app.json` (Expo Router's server output), which is how
-the local web build in `dist/` was produced. For a plain static host, set it to
-`single` before exporting.
+Android release APK (local, debug-signed), with JDK 17 and the Android SDK:
+
+    npx expo prebuild --platform android
+    cd android && ./gradlew assembleRelease
+    # android/app/build/outputs/apk/release/app-release.apk
+
+Expo Go cannot run this app's custom native code (the WhatsApp module, the patched
+share plugin); use a built APK on a phone.
 
 ## Layout
 
-    src/app/            one file per route (expo-router)
-    src/components/     the shared sheet: Screen, Card, MemberRow, Stat, Nav, Button
-    src/data/model.ts   every money, date and status rule - no React imports
-    src/data/seed.ts    invented members and two branches, dates relative to today
-    src/theme.ts        one palette, one radius, one type scale
+    src/app/                one file per route (expo-router); (tabs)/ holds Today, Members, Owner
+    src/components/         ui.tsx (the kit), member-row, tab-bar, receipt-card
+    src/data/dates.ts       dates and money formatting
+    src/data/model.ts       records, rules, roll-ups, changes
+    src/data/repo.ts        SQLite schema, migrations, triggers, reads and writes
+    src/data/store.tsx      the single source of data for the screens
+    src/data/db-expo*.ts    phone database (web: none)
+    src/data/messages.ts    WhatsApp reminder and receipt text, wa.me links
+    src/data/seed.ts        invented sample members, dates relative to today
+    src/lib/send-card*.ts   picture capture and WhatsApp sending (web: none)
+    modules/fitcore-whatsapp  local Expo module (Android)
+    test/                   node tests (npm test)
 
-`model.ts` deliberately imports nothing from React Native, so the date, money and
-status rules can be checked in plain node without the app bundle.
+## Sample data
 
-## Seed data
-
-Everything on screen is invented, with dates relative to the day you open the app,
-so a demo never goes stale. Two of the gym's eight branches are seeded (`b3` and
-`b5`) because the owner screen shows an across-branches roll-up and a single
-branch would leave it half empty. The plan fees in `seed.ts` are plausible
-placeholders, not real prices.
-
-## Milestones
-
-1. Screens on seed data (this repo) — done
-2. Store: SQLite on device, the three lists read from it
-3. Record a payment, and the WhatsApp receipt link that follows it
-4. Add and renew a member, with the expiry arithmetic
-5. Staff login and the owner-only roll-up
-6. Backend on Cloudflare Workers + D1, sync, and the paste-a-list importer
-
-## Credits
-
-Bootstrapped from the Expo `create-expo-app` template (MIT, 650 Industries, Inc.).
-The author's copyright is at the top of `LICENSE`; the template's own MIT notice
-is reproduced at the end of it, which is the condition that licence sets.
+Everything on screen at first launch is invented: member names, ID numbers in the
+400s and 300s, fees (₹1,600 / ₹4,500 / ₹8,500 / ₹15,000 are placeholders), with
+dates relative to the day you open the app. It is written to the phone's database
+only when the database is empty.
