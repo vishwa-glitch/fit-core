@@ -87,5 +87,6 @@ placeholders, not real prices.
 
 ## Credits
 
-Bootstrapped from the Expo `create-expo-app` template (MIT, 650 Industries, Inc.);
-the template's original licence text is kept at the end of `LICENSE`.
+Bootstrapped from the Expo `create-expo-app` template. The MIT licence text in
+`LICENSE` is the template's own wording; the copyright line is the author's, and
+the template is credited here (MIT, 650 Industries, Inc.).
