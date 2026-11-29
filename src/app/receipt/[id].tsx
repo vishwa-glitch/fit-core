@@ -8,13 +8,13 @@
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ReceiptCard, type CardHandle } from '@/components/receipt-card';
 import { Button, Empty, Screen, T, noWebOutline } from '@/components/ui';
 import { receiptFacts, receiptText, waLink, type ReceiptInput } from '@/data/messages';
-import { RuleError, giveCard, rs, shortDate, voidPayment } from '@/data/model';
+import { RuleError, fullDate, giveCard, rs, shortDate, voidPayment } from '@/data/model';
 import { useBranchName, useStore } from '@/data/store';
 import { canSendPicture, sendCardPicture } from '@/lib/send-card';
 import { inter, radii, useTheme } from '@/theme';
@@ -29,6 +29,7 @@ export default function ReceiptScreen() {
   const branch = useBranchName(member?.branchId);
   const card = useRef<CardHandle>(null);
   const [sending, setSending] = useState(false);
+  const [textSent, setTextSent] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [voiding, setVoiding] = useState(false);
   const [reason, setReason] = useState('');
@@ -50,13 +51,15 @@ export default function ReceiptScreen() {
   const isCurrent = term.id === member.term.id;
   const cardDue = facts.paidInFull && !term.cardGiven && !voided;
   const text = receiptText(input);
+  const firstName = member.name.split(' ')[0];
 
   const sendPicture = async () => {
     setSending(true);
     setNote(null);
     try {
-      const how = await sendCardPicture(card, member.phone, text);
-      if (how === 'sheet') setNote('WhatsApp did not open the chat directly, so the share menu opened instead.');
+      const caption = `Membership card · ${member.name} · ID No. ${member.number} · valid till ${fullDate(term.end)}`;
+      const how = await sendCardPicture(card, caption);
+      if (how === 'sheet') setNote('WhatsApp was not found, so the share menu opened instead.');
     } catch (e) {
       setNote(e instanceof Error ? e.message : 'Could not send the picture.');
     } finally {
@@ -129,21 +132,28 @@ export default function ReceiptScreen() {
 
       {!voided ? (
         <View style={styles.actions}>
-          {canSendPicture ? (
+          <Step n={1} done={textSent} hint={`Opens ${firstName}\u2019s own chat with the receipt typed in. Press send.`}>
             <Button
-              label={sending ? 'Preparing…' : 'Send card picture'}
+              label="Send receipt"
               icon="logo-whatsapp"
-              variant="whatsapp"
-              onPress={sendPicture}
-              disabled={sending}
+              variant={textSent ? 'secondary' : 'whatsapp'}
+              onPress={() => {
+                setTextSent(true);
+                Linking.openURL(waLink(member.phone, text));
+              }}
             />
+          </Step>
+          {canSendPicture ? (
+            <Step n={2} done={false} hint={`In WhatsApp, tap ${firstName}\u2019s chat \u2014 it is at the top after step 1.`}>
+              <Button
+                label={sending ? 'Preparing\u2026' : 'Send card picture'}
+                icon="image-outline"
+                variant={textSent ? 'whatsapp' : 'secondary'}
+                onPress={sendPicture}
+                disabled={sending}
+              />
+            </Step>
           ) : null}
-          <Button
-            label="Send as text"
-            icon="chatbubble-ellipses-outline"
-            variant={canSendPicture ? 'secondary' : 'whatsapp'}
-            onPress={() => Linking.openURL(waLink(member.phone, text))}
-          />
         </View>
       ) : null}
 
@@ -187,14 +197,40 @@ export default function ReceiptScreen() {
   );
 }
 
+/** A numbered send step: the order matters (text first, then the picture). */
+function Step({ n, done, hint, children }: { n: number; done: boolean; hint: string; children: ReactNode }) {
+  const { c } = useTheme();
+  return (
+    <View style={{ gap: 6 }}>
+      <View style={styles.stepHead}>
+        <View style={[styles.stepNum, { backgroundColor: done ? c.greenWash : c.surface2 }]}>
+          {done ? (
+            <Ionicons name="checkmark" size={14} color={c.green} />
+          ) : (
+            <T v="caption" ink="ink2">
+              {n}
+            </T>
+          )}
+        </View>
+        <T v="callout" ink="muted" style={{ flex: 1 }}>
+          {hint}
+        </T>
+      </View>
+      {children}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  stepHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 2 },
+  stepNum: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   bar: { flexDirection: 'row', justifyContent: 'flex-end', minHeight: 52, alignItems: 'center' },
   barButton: { minWidth: 64, minHeight: 44, justifyContent: 'center', alignItems: 'flex-end' },
   head: { alignItems: 'center', gap: 4, marginBottom: 16 },
   tick: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   cardDue: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radii.lg, borderWidth: 1.5, padding: 12, marginBottom: 14 },
   given: { minHeight: 44, paddingHorizontal: 12, borderRadius: 12, justifyContent: 'center' },
-  actions: { gap: 10, marginTop: 18 },
+  actions: { gap: 16, marginTop: 18 },
   void: { borderRadius: radii.lg, padding: 14, gap: 10, marginTop: 18 },
   reason: { minHeight: 48, borderRadius: 12, paddingHorizontal: 12, fontFamily: inter.regular, fontSize: 16 },
   voidButtons: { flexDirection: 'row', gap: 10 },
