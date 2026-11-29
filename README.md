@@ -1,12 +1,13 @@
 # Fitcore
 
 A counter-sheet membership register for a small gym's front desk. The first inch
-of the screen answers two questions: **who owes money, and whose plan ended
-today.** Everything else — the full member list, one member's five notebook
+of the screen answers two questions: **who owes money, and whose plan has run
+out.** Everything else — the full member list, one member's five notebook
 columns, recording a payment — stays one or two taps away.
 
-One Expo (React Native) codebase, two targets: a web app for the desk machine and
-an Android APK for the phone in the drawer.
+One Expo (React Native) codebase, two targets: an Android APK for the phone the
+staff actually carry, and the same app running in a browser, which is how it is
+previewed and demoed.
 
 > **Status: milestone 1 — UI prototype.** Every screen runs on invented seed data
 > held in memory. There is no database, no login, and nothing is saved; buttons
@@ -39,9 +40,10 @@ imports, so it can be loaded and checked without the app bundle.
 - **Amount left** is the plan fee minus everything collected on that plan, never
   below zero. Part payments are normal, so this is the number the desk cares
   about, not "paid / unpaid".
-- A member has **one status at a time** — ended, owing, ending this week, settled —
-  and a member can be both ended *and* owing, which the counter screen shows
-  rather than hides.
+- A member gets **one chip** — ended, owing, ending this week or settled — with
+  ended winning, because a lapsed plan is what the desk has to act on. A member
+  can still be both ended *and* owing: the chip says ended, the balance says
+  what is left, and the counter lists them under both headings.
 - Money is formatted with Indian digit grouping by hand (`Rs 1,00,000`) so the
   phone and the browser group identically.
 - All dates are ISO strings (`YYYY-MM-DD`) compared as text; "today" comes from
@@ -87,6 +89,6 @@ placeholders, not real prices.
 
 ## Credits
 
-Bootstrapped from the Expo `create-expo-app` template. The MIT licence text in
-`LICENSE` is the template's own wording; the copyright line is the author's, and
-the template is credited here (MIT, 650 Industries, Inc.).
+Bootstrapped from the Expo `create-expo-app` template (MIT, 650 Industries, Inc.).
+The author's copyright is at the top of `LICENSE`; the template's own MIT notice
+is reproduced at the end of it, which is the condition that licence sets.

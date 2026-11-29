@@ -54,12 +54,20 @@ export default function CounterScreen() {
     const when = days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
     parts.push(`${firstEnded.name}'s plan ended ${when}.`);
   }
+  // The lede names at most one owing member and one ended member, so "everyone
+  // else is current" is only allowed once those named add up to the whole
+  // attention list. Counting the named ones keeps the sentence true whichever
+  // list is empty.
+  const named = (firstOwed ? 1 : 0) + (firstEnded ? 1 : 0);
+  const rest = owing.length + ended.length - named;
   if (parts.length === 0) {
     parts.push('Everyone on this branch is settled and current.');
-  } else if (owing.length + ended.length <= 2) {
-    parts.push('Everything else is settled.');
+  } else if (rest <= 0) {
+    parts.push('Everyone else on this branch is current.');
+  } else if (rest === 1) {
+    parts.push('1 more below still owes or has lapsed \u2014 the rest of the branch is current.');
   } else {
-    parts.push(`Everything else is settled \u2014 ${owing.length + ended.length - 2} more below.`);
+    parts.push(`${rest} more below still owe or have lapsed \u2014 the rest of the branch is current.`);
   }
 
   return (

@@ -109,7 +109,7 @@ const SPECS: Spec[] = [
     branchId: 'b3',
     plan: '3-month',
     expiryInDays: 75,
-    collected: [{ daysAgo: 30, amount: 4500 }],
+    collected: [{ daysAgo: 14, amount: 4500 }],
   },
   {
     name: 'Neha Gupta',

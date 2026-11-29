@@ -73,7 +73,7 @@ export default function MemberScreen() {
         <View style={styles.statusRow}>
           <Chip
             label={statusLabel(member, TODAY)}
-            tone={isOwed ? 'warn' : days < 0 ? 'alert' : days <= 7 ? 'accent' : 'muted'}
+            tone={days < 0 ? 'alert' : isOwed ? 'warn' : days <= 7 ? 'accent' : 'muted'}
           />
           <Text style={styles.meta}>{member.phone}</Text>
         </View>
