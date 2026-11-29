@@ -20,6 +20,8 @@ import type { RefObject } from 'react';
 import Share, { Social, type ShareSingleOptions } from 'react-native-share';
 import { captureRef } from 'react-native-view-shot';
 
+import { oneTap } from '../../modules/fitcore-whatsapp';
+
 import type { CardHandle } from '@/components/receipt-card';
 import { waNumber } from '@/data/messages';
 
@@ -46,4 +48,19 @@ export async function sendCardPicture(card: RefObject<CardHandle | null>, phone:
     await Share.open({ url, type: 'image/png', message: caption, failOnCancel: false });
     return 'sheet';
   }
+}
+
+/** Decision 30: the phone can send the card in one go (WhatsApp present, "Display over other apps" on). */
+export function oneTapStatus(): { supported: boolean; allowed: boolean } {
+  const supported = oneTap.supported();
+  return { supported, allowed: supported && oneTap.allowed() };
+}
+
+export const openOneTapSettings = (): void => oneTap.openSettings();
+
+/** One go: open the member's chat, then the picture with its caption follows by itself. */
+export async function sendCardOneTap(card: RefObject<CardHandle | null>, phone: string, caption: string): Promise<void> {
+  if (!card.current) throw new Error('The card is not on screen yet.');
+  const uri = await captureRef(card, { format: 'png', quality: 1, result: 'tmpfile' });
+  if (!oneTap.send(waNumber(phone), uri, caption)) throw new Error('Could not open WhatsApp.');
 }

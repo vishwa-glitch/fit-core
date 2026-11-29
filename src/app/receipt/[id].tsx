@@ -16,7 +16,7 @@ import { Button, Empty, Screen, T, noWebOutline } from '@/components/ui';
 import { receiptFacts, receiptText, waLink, type ReceiptInput } from '@/data/messages';
 import { RuleError, fullDate, giveCard, rs, shortDate, voidPayment } from '@/data/model';
 import { useBranchName, useStore } from '@/data/store';
-import { canSendPicture, sendCardPicture } from '@/lib/send-card';
+import { canSendPicture, oneTapStatus, sendCardOneTap, sendCardPicture } from '@/lib/send-card';
 import { inter, radii, useTheme } from '@/theme';
 
 export default function ReceiptScreen() {
@@ -35,9 +35,11 @@ export default function ReceiptScreen() {
   // before (Vishva's test, 2026-11-30). The text step opens it; when staff come
   // back to the app, the picture goes into that same chat by itself.
   const awaitingReturn = useRef(false);
+  const [oneGo, setOneGo] = useState(oneTapStatus);
   const sendPictureRef = useRef<() => void>(() => {});
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setOneGo(oneTapStatus());
       if (state === 'active' && awaitingReturn.current) {
         awaitingReturn.current = false;
         setTimeout(() => sendPictureRef.current(), 700);
@@ -78,6 +80,21 @@ export default function ReceiptScreen() {
       if (how === 'sheet') setNote('WhatsApp was not found, so the share menu opened instead.');
     } catch (e) {
       setNote(e instanceof Error ? e.message : 'Could not send the picture.');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  // Decision 30: one go — the chat opens and the card follows by itself.
+  const sendOneGo = async () => {
+    setSending(true);
+    setNote(null);
+    try {
+      const caption = `Membership card · ${member.name} · ID No. ${member.number} · valid till ${fullDate(term.end)}`;
+      await sendCardOneTap(card, member.phone, caption);
+      setPictureSent(true);
+    } catch (e) {
+      setNote(e instanceof Error ? e.message : 'Could not send the card.');
     } finally {
       setSending(false);
     }
@@ -148,36 +165,67 @@ export default function ReceiptScreen() {
 
       {!voided ? (
         <View style={styles.actions}>
-          <Button
-            label={textSent ? 'Send on WhatsApp again' : 'Send on WhatsApp'}
-            icon="logo-whatsapp"
-            variant={textSent ? 'secondary' : 'whatsapp'}
-            onPress={() => {
-              setTextSent(true);
-              if (canSendPicture) {
-                sendPictureRef.current = sendPicture;
-                awaitingReturn.current = true;
-              }
-              Linking.openURL(waLink(member.phone, text));
-            }}
-          />
-          <View style={[styles.steps, { backgroundColor: c.surface }]}>
-            <Step n={1} done={textSent} text={`Receipt text into ${firstName}\u2019s chat \u2014 press send`} />
-            {canSendPicture ? (
-              <Step
-                n={2}
-                done={pictureSent}
-                text={sending ? 'Preparing the card picture\u2026' : 'Card picture \u2014 opens by itself when you come back'}
+          {oneGo.allowed ? (
+            <>
+              <Button
+                label={sending ? 'Preparing\u2026' : pictureSent ? 'Send the card again' : 'Send card on WhatsApp'}
+                icon="logo-whatsapp"
+                variant={pictureSent ? 'secondary' : 'whatsapp'}
+                onPress={sendOneGo}
+                disabled={sending}
               />
+              <View style={[styles.steps, { backgroundColor: c.surface }]}>
+                <Step
+                  n={1}
+                  done={pictureSent}
+                  text={`Opens ${firstName}\u2019s chat; the card and its caption follow by themselves. Press send.`}
+                />
+              </View>
+              <Pressable accessibilityRole="button" onPress={() => Linking.openURL(waLink(member.phone, text))} style={styles.again}>
+                <T v="callout" ink="accent">
+                  Also send the text receipt
+                </T>
+              </Pressable>
+            </>
+          ) : (
+            <>
+            <Button
+              label={textSent ? 'Send on WhatsApp again' : 'Send on WhatsApp'}
+              icon="logo-whatsapp"
+              variant={textSent ? 'secondary' : 'whatsapp'}
+              onPress={() => {
+                setTextSent(true);
+                if (canSendPicture) {
+                  sendPictureRef.current = sendPicture;
+                  awaitingReturn.current = true;
+                }
+                Linking.openURL(waLink(member.phone, text));
+              }}
+            />
+            <View style={[styles.steps, { backgroundColor: c.surface }]}>
+              <Step n={1} done={textSent} text={`Receipt text into ${firstName}\u2019s chat \u2014 press send`} />
+              {canSendPicture ? (
+                <Step
+                  n={2}
+                  done={pictureSent}
+                  text={sending ? 'Preparing the card picture\u2026' : 'Card picture \u2014 opens by itself when you come back'}
+                />
+              ) : null}
+            </View>
+            {canSendPicture && textSent ? (
+              <Pressable accessibilityRole="button" onPress={sendPicture} disabled={sending} style={styles.again}>
+                <T v="callout" ink="accent">
+                  Send the card picture again
+                </T>
+              </Pressable>
             ) : null}
-          </View>
-          {canSendPicture && textSent ? (
-            <Pressable accessibilityRole="button" onPress={sendPicture} disabled={sending} style={styles.again}>
-              <T v="callout" ink="accent">
-                Send the card picture again
-              </T>
-            </Pressable>
-          ) : null}
+              {oneGo.supported ? (
+                <T v="callout" ink="muted" style={{ textAlign: 'center' }}>
+                  Tip: turn on one-tap sending in Settings to skip the text step.
+                </T>
+              ) : null}
+            </>
+          )}
         </View>
       ) : null}
 
