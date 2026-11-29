@@ -7,6 +7,7 @@
  */
 
 import { Link, router } from 'expo-router';
+import type { Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import {
   Pressable,
@@ -73,7 +74,7 @@ export function Rule() {
 
 /** The desk nav. Three screens, so no tab bar — a line of links does the job. */
 export function Nav({ active }: { active: 'counter' | 'members' | 'owner' }) {
-  const items: { key: 'counter' | 'members' | 'owner'; label: string; href: string }[] = [
+  const items: { key: 'counter' | 'members' | 'owner'; label: string; href: Href }[] = [
     { key: 'counter', label: 'Counter', href: '/' },
     { key: 'members', label: 'Members', href: '/members' },
     { key: 'owner', label: 'Owner', href: '/owner' },
@@ -84,18 +85,13 @@ export function Nav({ active }: { active: 'counter' | 'members' | 'owner' }) {
       {items.map((item) => {
         const isActive = item.key === active;
         return (
-          <Link key={item.key} href={item.href} asChild>
-            <Pressable
-              accessibilityRole="link"
-              accessibilityState={{ selected: isActive }}
-              style={({ pressed }) => [
-                styles.navItem,
-                isActive && styles.navItemActive,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={[styles.navText, isActive && styles.navTextActive]}>{item.label}</Text>
-            </Pressable>
+          <Link
+            key={item.key}
+            href={item.href}
+            style={[styles.navItem, isActive && styles.navItemActive]}
+            accessibilityState={{ selected: isActive }}
+          >
+            <Text style={[styles.navText, isActive && styles.navTextActive]}>{item.label}</Text>
           </Link>
         );
       })}
@@ -156,7 +152,9 @@ export function MemberRow({ member, today }: { member: Member; today: string }) 
         <Text style={styles.rowName} numberOfLines={1}>
           {member.name}
         </Text>
-        <Text style={styles.rowMeta} numberOfLines={1}>
+        {/* Two lines at 390px: "3 months · expires 8 Jan · 984902211" is 227px
+            wide in a 219px column, so one line clipped the last digit. */}
+        <Text style={styles.rowMeta} numberOfLines={2}>
           {PLAN_LABEL[member.plan]} · expires {shortDate(member.expiryDate)} · {member.phone}
         </Text>
       </View>
@@ -280,7 +278,11 @@ const styles = StyleSheet.create({
   rule: { height: 1, backgroundColor: color.rule },
 
   nav: { flexDirection: 'row', gap: space.xs },
+  // 44px tall: a link in a line of text is 18px high, which is below the
+  // minimum comfortable target for a thumb at the desk phone.
   navItem: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
     borderRadius: radius,

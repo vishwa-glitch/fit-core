@@ -156,6 +156,8 @@ const styles = StyleSheet.create({
   },
   filters: { flexDirection: 'row', gap: space.xs, flexWrap: 'wrap' },
   filter: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
     borderRadius: radius,

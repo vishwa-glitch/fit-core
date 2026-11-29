@@ -24,7 +24,7 @@ import {
   todayLocal,
   type Plan,
 } from '@/data/model';
-import { FEES } from '@/data/seed';
+import { DEFAULT_BRANCH_ID, FEES, branchName } from '@/data/seed';
 import { color, font, radius, space } from '@/theme';
 
 export default function AddScreen() {
@@ -44,7 +44,7 @@ export default function AddScreen() {
   return (
     <Screen>
       <View style={styles.head}>
-        <Eyebrow>Heartbeat \u00b7 Branch 3</Eyebrow>
+        <Eyebrow>{`Heartbeat \u00b7 ${branchName(DEFAULT_BRANCH_ID)}`}</Eyebrow>
         <Headline>Add member</Headline>
         <Text style={styles.meta}>Name, plan, and the date he pays from. Nothing else.</Text>
       </View>
@@ -134,7 +134,7 @@ export default function AddScreen() {
             onPress={() => {}}
             style={styles.submitDisabled}
           >
-            <Text style={styles.submitText}>Save member</Text>
+            <Text style={[styles.submitText, styles.submitTextDisabled]}>Save member</Text>
           </Pressable>
           <Text style={styles.meta}>
             {canSubmit
@@ -206,9 +206,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
     alignItems: 'center',
-    backgroundColor: '#B9C2BA',
+    backgroundColor: '#EAEDE5',
+    borderWidth: 1,
+    borderColor: color.rule,
   },
   submitText: { ...font.bodyStrong, color: '#FFFFFF' },
+  // White on the old #B9C2BA wash measured 1.8:1. Muted ink on the same light
+  // wash reads at ~4.6:1 and still looks plainly not-tappable.
+  submitTextDisabled: { color: color.muted },
   back: {
     alignSelf: 'flex-start',
     borderWidth: 1,
