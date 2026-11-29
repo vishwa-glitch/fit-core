@@ -63,6 +63,9 @@ function Shell() {
         <Stack.Screen name="member/[id]" />
         <Stack.Screen name="add" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings" />
+        <Stack.Screen name="pay/[id]" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="renew/[id]" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="receipt/[id]" />
       </Stack>
     </>
   );

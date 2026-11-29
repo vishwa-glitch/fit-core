@@ -39,7 +39,20 @@
           }
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-build-properties",
+      [
+        "react-native-share",
+        {
+          "android": [
+            "com.whatsapp",
+            "com.whatsapp.w4b"
+          ],
+          "ios": [
+            "whatsapp"
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

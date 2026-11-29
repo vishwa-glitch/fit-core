@@ -2,8 +2,8 @@
  * New member (DEMO-SCRIPT beat 5: under 30 seconds, both thumbs). Name, phone,
  * start day, plan. The end date is worked out live so staff can check it by eye.
  *
- * Saving is wired in phase 3 of fitcore/PLAN-2026-11-29-revamp-mvp.md; until
- * then Save says so plainly instead of pretending.
+ * Saves the member, the first plan period and (if any) the money taken now in
+ * one transaction, then opens the receipt — or the member when nothing was paid.
  */
 
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -12,7 +12,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, Field, Screen, Segmented, T } from '@/components/ui';
-import { PLAN_LABEL, PLANS, PLAN_MONTHS, addMonths, rs, shiftDays, shortDate, type Plan } from '@/data/model';
+import { PLAN_LABEL, PLANS, PLAN_MONTHS, RuleError, addMonths, isIsoDate, newMember, nextMemberNumber, rs, shiftDays, shortDate, type Method, type Plan } from '@/data/model';
 import { FEES } from '@/data/seed';
 import { useBranchName, useStore } from '@/data/store';
 import { radii, useTheme } from '@/theme';
@@ -23,8 +23,15 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 export default function AddScreen() {
   const { c } = useTheme();
-  const { today, gymName } = useStore();
+  const store = useStore();
+  const { today, gymName } = store;
   const branch = useBranchName();
+  const [number, setNumber] = useState(() => String(nextMemberNumber(store.records, store.branchId)));
+  const [paidNow, setPaidNow] = useState<'full' | 'part' | 'none'>('full');
+  const [partText, setPartText] = useState('');
+  const [method, setMethod] = useState<Method>('upi');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [start, setStart] = useState<Start>('today');
@@ -33,13 +40,50 @@ export default function AddScreen() {
   const [tried, setTried] = useState(false);
 
   const startDate = start === 'today' ? today : start === 'yesterday' ? shiftDays(today, -1) : other;
-  const dateOk = ISO.test(startDate) && !Number.isNaN(Date.parse(startDate));
+  const dateOk = ISO.test(startDate) && isIsoDate(startDate);
   const ends = useMemo(() => (dateOk ? addMonths(startDate, PLAN_MONTHS[plan]) : null), [dateOk, startDate, plan]);
 
   const digits = phone.replace(/\D/g, '');
   const nameOk = name.trim().length > 1;
   const phoneOk = digits.length === 10;
-  const ready = nameOk && phoneOk && dateOk;
+  const fee = FEES[plan];
+  const amount = paidNow === 'full' ? fee : paidNow === 'part' ? Number(partText.replace(/\D/g, '')) || 0 : 0;
+  const numberOk = /^\d+$/.test(number) && Number(number) > 0;
+  const amountOk = paidNow !== 'part' || (amount > 0 && amount < fee);
+  const ready = nameOk && phoneOk && dateOk && numberOk && amountOk;
+
+  const save = () => {
+    setTried(true);
+    if (!ready || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const rows = newMember(
+        {
+          branchId: store.branchId,
+          number: Number(number),
+          name,
+          phone,
+          start: startDate,
+          plan,
+          fee,
+          amount,
+          method,
+          receiptNo: amount > 0 ? store.nextReceipt(store.branchId) : null,
+          by: store.staffId,
+          today,
+        },
+        store.ids,
+      );
+      store.saveNewMember(rows);
+      if (rows.payment) router.replace({ pathname: '/receipt/[id]', params: { id: rows.payment.id, fresh: '1' } });
+      else router.replace({ pathname: '/member/[id]', params: { id: rows.member.id } });
+    } catch (e) {
+      const msg = e instanceof RuleError || e instanceof Error ? e.message : 'Could not save.';
+      setError(/UNIQUE/i.test(msg) ? `ID No. ${number} is already used on this branch.` : msg);
+      setSaving(false);
+    }
+  };
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -69,20 +113,28 @@ export default function AddScreen() {
           autoFocus
           accessibilityLabel="Member name"
         />
-        <Field
-          label="Phone"
-          value={phone}
-          onChangeText={setPhone}
-          placeholder="10-digit mobile"
-          keyboardType="phone-pad"
-          maxLength={14}
-          accessibilityLabel="Member phone number"
-        />
-        {tried && !phoneOk ? (
-          <T v="footnote" ink="red">
-            Phone needs 10 digits ({digits.length} now).
-          </T>
-        ) : null}
+        <View style={styles.pair}>
+          <View style={{ flex: 2 }}>
+            <Field
+              label="Phone"
+              value={phone}
+              onChangeText={setPhone}
+              placeholder="10-digit mobile"
+              keyboardType="phone-pad"
+              maxLength={14}
+              accessibilityLabel="Member phone number"
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Field
+              label="ID No."
+              value={number}
+              onChangeText={(t) => setNumber(t.replace(/\D/g, '').slice(0, 6))}
+              keyboardType="number-pad"
+              accessibilityLabel="Card ID number"
+            />
+          </View>
+        </View>
 
         <View style={{ gap: 6 }}>
           <T v="footnote" ink="muted">
@@ -146,17 +198,66 @@ export default function AddScreen() {
             {rs(FEES[plan])}
           </T>
         </View>
+
+        <View style={{ gap: 8 }}>
+          <T v="footnote" ink="muted">
+            Paid now
+          </T>
+          <Segmented
+            options={[
+              { key: 'full', label: 'In full' },
+              { key: 'part', label: 'Part' },
+              { key: 'none', label: 'Not yet' },
+            ]}
+            value={paidNow}
+            onChange={setPaidNow}
+          />
+          {paidNow === 'part' ? (
+            <Field
+              label={`Amount (less than ${rs(fee)})`}
+              value={partText}
+              onChangeText={(t) => setPartText(t.replace(/\D/g, '').slice(0, 6))}
+              keyboardType="number-pad"
+              placeholder="e.g. 800"
+            />
+          ) : null}
+          {paidNow !== 'none' ? (
+            <Segmented
+              options={[
+                { key: 'upi', label: 'UPI' },
+                { key: 'cash', label: 'Cash' },
+              ]}
+              value={method}
+              onChange={setMethod}
+            />
+          ) : null}
+          {paidNow === 'part' ? (
+            <T v="callout" ink="muted">
+              The rest is promised in a week; the card is handed over once it is paid.
+            </T>
+          ) : null}
+        </View>
       </View>
 
       <View style={styles.footer}>
-        {tried && ready ? (
-          <View style={[styles.notice, { backgroundColor: c.blueWash }]}>
-            <T v="callout" ink="blue">
-              Not saved: this preview build does not store members yet.
-            </T>
-          </View>
+        {tried && !ready ? (
+          <T v="callout" ink="red">
+            {!nameOk ? 'Enter the name. ' : ''}
+            {!phoneOk ? 'Phone needs 10 digits. ' : ''}
+            {!numberOk ? 'Enter the ID No. ' : ''}
+            {!amountOk ? `Part payment must be between ₹1 and ${rs(fee - 1)}.` : ''}
+          </T>
         ) : null}
-        <Button label="Save member" onPress={() => setTried(true)} disabled={!nameOk} />
+        {error ? (
+          <T v="callout" ink="red">
+            {error}
+          </T>
+        ) : null}
+        <Button
+          label={saving ? 'Saving…' : amount > 0 ? `Save and take ${rs(amount)}` : 'Save member'}
+          onPress={save}
+          disabled={saving}
+        />
       </View>
     </Screen>
   );
@@ -171,5 +272,5 @@ const styles = StyleSheet.create({
   plan: { flexBasis: '48%', flexGrow: 1, borderRadius: radii.md, paddingVertical: 12, paddingHorizontal: 10, borderWidth: 1.5, gap: 2, minHeight: 64 },
   summary: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radii.md, padding: 14 },
   footer: { marginTop: 16, gap: 10 },
-  notice: { borderRadius: radii.md, padding: 12 },
+  pair: { flexDirection: 'row', gap: 10 },
 });

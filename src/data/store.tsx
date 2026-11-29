@@ -13,6 +13,7 @@ import { openAppDb } from './db-expo';
 import {
   DEFAULT_ENDING_WITHIN,
   assemble,
+  nextReceiptNo,
   todayLocal,
   type Ids,
   type Member,
@@ -94,6 +95,9 @@ export type Store = {
   saveNewTerm: (term: Term) => void;
   saveTerm: (term: Term) => void;
   saveVoid: (payment: Payment) => void;
+  staffName: (id: string) => string;
+  /** Next receipt number for a branch, from every receipt on this phone. */
+  nextReceipt: (branchId: string) => string;
 };
 
 const StoreContext = createContext<Store | null>(null);
@@ -165,6 +169,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     saveNewTerm: (term) => commit((d) => insertTerm(d, term), (s) => ({ ...s, terms: [...s.terms, term] })),
     saveTerm: (term) => commit((d) => updateTerm(d, term), (s) => ({ ...s, terms: upsert(s.terms, term) })),
     saveVoid: (payment) => commit((d) => markVoided(d, payment), (s) => ({ ...s, payments: upsert(s.payments, payment) })),
+    staffName: (id) => snapshot.staff.find((x) => x.id === id)?.name ?? 'Staff',
+    nextReceipt: (branchId) => {
+      const code = snapshot.branches.find((b) => b.id === branchId)?.code ?? 'FC';
+      return nextReceiptNo(code, snapshot.payments.map((p) => p.receiptNo));
+    },
   };
 
   return (

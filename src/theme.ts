@@ -68,7 +68,7 @@ export const light: Palette = {
   btn2Ink: '#111113',
   tabBar: '#F9F9FB',
   dim: 'rgba(0,0,0,0.32)',
-  whatsapp: '#178A43',
+  whatsapp: '#11733A',
   whatsappInk: '#FFFFFF',
   bubble: '#DCF8C6',
   bubbleInk: '#111113',

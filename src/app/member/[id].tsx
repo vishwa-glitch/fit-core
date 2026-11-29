@@ -9,9 +9,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { statusChip } from '@/components/member-row';
-import { Avatar, Chip, Empty, Group, KeyValue, Screen, SectionHeader, T } from '@/components/ui';
+import { Avatar, Button, Chip, Empty, Group, KeyValue, Screen, SectionHeader, T } from '@/components/ui';
 import { reminderText, waLink } from '@/data/messages';
-import { PLAN_LABEL, balance, paid, paymentsDesc, rs, shortDate } from '@/data/model';
+import { PLAN_LABEL, balance, cardDue, giveCard, paid, paymentsDesc, rs, shortDate } from '@/data/model';
 import { useBranchName, useStore } from '@/data/store';
 import { radii, useTheme } from '@/theme';
 
@@ -54,7 +54,8 @@ export default function MemberScreen() {
   const { c } = useTheme();
   const params = useLocalSearchParams<{ id?: string }>();
   const id = typeof params.id === 'string' ? params.id : '';
-  const { members, today, gymName, endingWithin } = useStore();
+  const store = useStore();
+  const { members, today, gymName, endingWithin } = store;
   const member = members.find((m) => m.id === id);
   const branch = useBranchName(member?.branchId);
 
@@ -115,6 +116,39 @@ export default function MemberScreen() {
         </T>
       </View>
 
+      <View style={styles.buttons}>
+        {due > 0 ? (
+          <Button label="Record payment" icon="wallet-outline" onPress={() => router.push({ pathname: '/pay/[id]', params: { id: member.id } })} />
+        ) : null}
+        <Button
+          label="Renew"
+          icon="refresh"
+          variant={due > 0 ? 'secondary' : 'primary'}
+          onPress={() => router.push({ pathname: '/renew/[id]', params: { id: member.id } })}
+        />
+      </View>
+
+      {cardDue(member) ? (
+        <View style={[styles.cardDue, { backgroundColor: c.accentWash, borderColor: c.accent }]}>
+          <Ionicons name="card-outline" size={22} color={c.ink} />
+          <View style={{ flex: 1 }}>
+            <T v="headline">Card not given yet</T>
+            <T v="callout" ink="ink2">
+              Paid in full for this plan.
+            </T>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => store.saveTerm(giveCard(member.term))}
+            style={[styles.given, { backgroundColor: c.accent }]}
+          >
+            <T v="footnote" style={{ color: c.accentInk }}>
+              Card given
+            </T>
+          </Pressable>
+        </View>
+      ) : null}
+
       <SectionHeader title="Plan" />
       <Group inset={16}>
         <KeyValue k="Plan" v={PLAN_LABEL[member.plan]} />
@@ -126,7 +160,31 @@ export default function MemberScreen() {
       <SectionHeader title="Payments" />
       <Group inset={16}>
         {payments.length > 0 ? (
-          payments.map((p) => <KeyValue key={p.id} k={shortDate(p.date)} v={rs(p.amount)} strong />)
+          payments.map((p) => (
+            <Pressable
+              key={p.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${rs(p.amount)} on ${shortDate(p.date)}${p.voidedAt ? ', voided' : ''}. Open receipt`}
+              onPress={() => router.push({ pathname: '/receipt/[id]', params: { id: p.id } })}
+              style={({ pressed }) => [styles.payment, pressed && { backgroundColor: c.surface2 }]}
+            >
+              <View style={{ flex: 1 }}>
+                <T v="headline" num>
+                  {shortDate(p.date)}
+                </T>
+                <T v="callout" ink="muted" num numberOfLines={1}>
+                  {p.method === 'upi' ? 'UPI' : 'Cash'} · {p.receiptNo ?? 'no receipt'} · {store.staffName(p.createdBy)}
+                </T>
+              </View>
+              <View style={{ alignItems: 'flex-end', gap: 3 }}>
+                <T v="headline" num ink={p.voidedAt ? 'muted' : 'ink'} style={p.voidedAt ? styles.struck : undefined}>
+                  {rs(p.amount)}
+                </T>
+                {p.voidedAt ? <Chip label="Voided" tone="red" /> : null}
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={c.muted} />
+            </Pressable>
+          ))
         ) : (
           <Empty icon="wallet-outline" title="No payments yet" />
         )}
@@ -144,4 +202,9 @@ const styles = StyleSheet.create({
   money: { borderRadius: radii.xl, padding: 20, gap: 6 },
   track: { height: 8, borderRadius: 4, overflow: 'hidden', marginTop: 8, marginBottom: 2 },
   fill: { height: 8, borderRadius: 4 },
+  buttons: { gap: 10, marginTop: 12 },
+  cardDue: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radii.lg, borderWidth: 1.5, padding: 12, marginTop: 12 },
+  given: { minHeight: 44, paddingHorizontal: 12, borderRadius: 12, justifyContent: 'center' },
+  payment: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10, minHeight: 60 },
+  struck: { textDecorationLine: 'line-through' },
 });
