@@ -58,7 +58,7 @@ export default function ReceiptScreen() {
     setNote(null);
     try {
       const caption = `Membership card · ${member.name} · ID No. ${member.number} · valid till ${fullDate(term.end)}`;
-      const how = await sendCardPicture(card, caption);
+      const how = await sendCardPicture(card, member.phone, caption);
       if (how === 'sheet') setNote('WhatsApp was not found, so the share menu opened instead.');
     } catch (e) {
       setNote(e instanceof Error ? e.message : 'Could not send the picture.');
@@ -144,7 +144,7 @@ export default function ReceiptScreen() {
             />
           </Step>
           {canSendPicture ? (
-            <Step n={2} done={false} hint={`In WhatsApp, tap ${firstName}\u2019s chat \u2014 it is at the top after step 1.`}>
+            <Step n={2} done={false} hint={`Goes into ${firstName}\u2019s chat. If WhatsApp shows a list instead, tap ${firstName} \u2014 at the top after step 1.`}>
               <Button
                 label={sending ? 'Preparing\u2026' : 'Send card picture'}
                 icon="image-outline"
