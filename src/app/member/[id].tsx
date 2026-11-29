@@ -84,7 +84,7 @@ export default function MemberScreen() {
           {member.name}
         </T>
         <T v="callout" ink="muted" num>
-          {member.phone.replace(/(\d{5})(\d{5})/, '$1 $2')}
+          ID No. {member.number} · {member.phone.replace(/(\d{5})(\d{5})/, '$1 $2')}
         </T>
         <View style={{ marginTop: 8 }}>
           <Chip label={chip.label} tone={chip.tone} />

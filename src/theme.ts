@@ -41,19 +41,19 @@ export type Palette = {
   bubbleInk: string;
 };
 
-/** Daylight: Apple-style grouped light. Muted text #6E6E76 on #F2F2F5 is ~4.6:1. */
+/** Daylight: Apple-style grouped light. Contrast pass 2026-11-30: darker page and secondary text so cards and labels separate. */
 export const light: Palette = {
-  bg: '#F2F2F5',
+  bg: '#E9E9EE',
   surface: '#FFFFFF',
-  surface2: '#F2F2F5',
-  ink: '#111113',
-  ink2: '#3C3C43',
-  muted: '#68686F',
-  rule: 'rgba(60,60,67,0.14)',
-  accent: '#0A7A50',
+  surface2: '#EFEFF3',
+  ink: '#0B0B0D',
+  ink2: '#2E2E34',
+  muted: '#55555C',
+  rule: 'rgba(60,60,67,0.18)',
+  accent: '#08704A',
   accentInk: '#FFFFFF',
   accentWash: '#E3F2EA',
-  heroNum: '#0A7A50',
+  heroNum: '#08704A',
   red: '#B8261B',
   redWash: '#FDECEA',
   amber: '#8A5600',

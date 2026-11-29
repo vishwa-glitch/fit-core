@@ -26,6 +26,13 @@ import { AppearanceContext, DEFAULT_APPEARANCE, type Appearance } from '@/theme'
 
 const GYM = { id: 'gym-heartbeat', name: GYM_NAME };
 
+/** Web preview only: `?appearance=light` lets the screenshot check see both looks. */
+function previewSettings(): Record<string, string> {
+  const search = (globalThis as { location?: { search?: string } }).location?.search ?? '';
+  const a = new URLSearchParams(search).get('appearance');
+  return a === 'light' || a === 'dark' || a === 'system' ? { appearance: a } : {};
+}
+
 function seedSnapshot(today: string): Snapshot {
   const s = buildSeed(today);
   return {
@@ -35,7 +42,7 @@ function seedSnapshot(today: string): Snapshot {
     records: s.records,
     terms: s.terms,
     payments: s.payments,
-    settings: {},
+    settings: previewSettings(),
   };
 }
 

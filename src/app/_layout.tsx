@@ -62,6 +62,7 @@ function Shell() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="member/[id]" />
         <Stack.Screen name="add" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="settings" />
       </Stack>
     </>
   );

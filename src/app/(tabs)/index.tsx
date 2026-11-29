@@ -5,12 +5,13 @@
  */
 
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { MemberRow } from '@/components/member-row';
-import { Empty, Group, LargeTitle, Screen, SectionHeader, T, TopBar, toneColors, type Tone } from '@/components/ui';
+import { Empty, Group, LargeTitle, Screen, SectionHeader, Segmented, T, TopBar, toneColors, type Tone } from '@/components/ui';
 import type { Member } from '@/data/model';
-import { attention, longDate, rollup, rs } from '@/data/model';
+import { attention, longDate, monthLabel, rollup, rs } from '@/data/model';
 import { useBranchMembers, useBranchName, useStore } from '@/data/store';
 import { radii, useTheme } from '@/theme';
 
@@ -27,6 +28,7 @@ function needsACall(groups: ReturnType<typeof attention>): Member[] {
 export default function TodayScreen() {
   const { c } = useTheme();
   const { today, gymName, endingWithin } = useStore();
+  const [period, setPeriod] = useState<'today' | 'month'>('today');
   const branch = useBranchName();
   const members = useBranchMembers();
   const groups = attention(members, today, endingWithin);
@@ -40,19 +42,38 @@ export default function TodayScreen() {
       <LargeTitle title="Today" sub={longDate(today)} />
 
       <View style={[styles.hero, { backgroundColor: c.surface }]}>
-        <T v="footnote" ink="muted">
-          Collected today
-        </T>
-        <T v="display" ink="heroNum" num style={styles.heroNum}>
-          {rs(totals.collectedToday)}
-        </T>
-        <View style={styles.heroFoot}>
-          <T v="callout" ink="muted">
-            {totals.collectedTodayCount} {totals.collectedTodayCount === 1 ? 'payment' : 'payments'}
+        <View style={styles.heroTop}>
+          <T v="footnote" ink="muted">
+            {period === 'today' ? 'Collected today' : `Collected in ${monthLabel(today)}`}
           </T>
+          <View style={styles.switch}>
+            <Segmented
+              options={[
+                { key: 'today', label: 'Today' },
+                { key: 'month', label: 'This month' },
+              ]}
+              value={period}
+              onChange={setPeriod}
+            />
+          </View>
+        </View>
+        <T v="display" ink="heroNum" num style={styles.heroNum}>
+          {rs(period === 'today' ? totals.collectedToday : totals.collectedMonth)}
+        </T>
+        <T v="callout" ink="muted" num>
+          {period === 'today'
+            ? `${totals.collectedTodayCount} ${totals.collectedTodayCount === 1 ? 'payment' : 'payments'}`
+            : `${totals.collectedMonthCount} payments · ${totals.newThisMonth} new · ${totals.renewalsThisMonth} renewed`}
+        </T>
+        <View style={styles.split}>
           <View style={[styles.heroChip, { backgroundColor: c.surface2 }]}>
             <T v="footnote" num>
-              This month {rs(totals.collectedMonth)}
+              UPI {rs(period === 'today' ? totals.upiToday : totals.upiMonth)}
+            </T>
+          </View>
+          <View style={[styles.heroChip, { backgroundColor: c.surface2 }]}>
+            <T v="footnote" num>
+              Cash {rs(period === 'today' ? totals.cashToday : totals.cashMonth)}
             </T>
           </View>
         </View>
@@ -116,8 +137,10 @@ function Tile({
 
 const styles = StyleSheet.create({
   hero: { borderRadius: radii.xl, padding: 20 },
-  heroNum: { marginTop: 4, marginBottom: 6 },
-  heroFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
+  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  switch: { width: 190 },
+  heroNum: { marginTop: 8, marginBottom: 4 },
+  split: { flexDirection: 'row', gap: 8, marginTop: 12 },
   heroChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: radii.pill },
   tiles: { flexDirection: 'row', gap: 10, marginTop: 10 },
   tile: { flex: 1, borderRadius: radii.lg, paddingHorizontal: 12, paddingVertical: 14, gap: 1, minHeight: 96 },

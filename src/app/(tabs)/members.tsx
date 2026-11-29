@@ -61,7 +61,12 @@ export default function MembersScreen() {
     const digits = q.replace(/\D/g, '');
     return all
       .filter((m) => matches(m, filter, today, endingWithin))
-      .filter((m) => !q || m.name.toLowerCase().includes(q) || (digits.length > 0 && m.phone.includes(digits)))
+      .filter(
+        (m) =>
+          !q ||
+          m.name.toLowerCase().includes(q) ||
+          (digits.length > 0 && (String(m.number) === digits || (digits.length >= 4 && m.phone.includes(digits)))),
+      )
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [all, filter, query, today, endingWithin]);
 
@@ -75,9 +80,9 @@ export default function MembersScreen() {
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Name or phone"
+          placeholder="Name, ID No. or phone"
           placeholderTextColor={c.muted}
-          accessibilityLabel="Search members by name or phone"
+          accessibilityLabel="Search members by name, ID number or phone"
           autoCorrect={false}
           style={[styles.searchInput, { color: c.ink }, noWebOutline]}
         />

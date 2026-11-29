@@ -20,6 +20,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { inter, radii, space, tabular, type, useTheme, type Palette } from '@/theme';
@@ -118,16 +119,26 @@ export function Wordmark({ size = 26 }: { size?: number }) {
   );
 }
 
-/** Brand on the left, the gym and branch as a quiet pill on the right. */
+/** Brand on the left; the gym and branch as a quiet pill, and Settings, on the right. */
 export function TopBar({ place }: { place: string }) {
   const { c } = useTheme();
   return (
     <View style={styles.topbar}>
       <Wordmark />
-      <View style={[styles.pill, { backgroundColor: c.surface }]}>
-        <T v="footnote" numberOfLines={1}>
-          {place}
-        </T>
+      <View style={styles.topRight}>
+        <View style={[styles.pill, { backgroundColor: c.surface }]}>
+          <T v="footnote" numberOfLines={1}>
+            {place}
+          </T>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Settings"
+          onPress={() => router.push('/settings')}
+          style={({ pressed }) => [styles.gear, { backgroundColor: c.surface, opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Ionicons name="settings-outline" size={20} color={c.ink} />
+        </Pressable>
       </View>
     </View>
   );
@@ -408,7 +419,9 @@ const styles = StyleSheet.create({
   column: { width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center' },
   wordmark: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   topbar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 48, gap: 12 },
+  topRight: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   pill: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: radii.pill, flexShrink: 1 },
+  gear: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   largeTitle: { marginTop: 8, marginBottom: 18, marginHorizontal: 2 },
   card: { borderRadius: radii.xl, padding: space.xl },
   group: { borderRadius: radii.lg, overflow: 'hidden' },

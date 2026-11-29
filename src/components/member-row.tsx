@@ -32,13 +32,14 @@ export function statusChip(member: Member, today: string, within?: number): { la
 export function rowSub(member: Member, today: string): string {
   const plan = PLAN_LABEL[member.plan];
   const d = daysLeft(member, today);
+  const id = `#${member.number}`;
   if (d < 0) {
     const ago = Math.abs(d);
-    return `${plan} · ${ago === 1 ? 'yesterday' : `${ago} days ago`}`;
+    return `${id} · ended ${ago}d ago`;
   }
   // The chip already says "Ends today"; repeating it here only truncates.
-  if (d === 0) return plan;
-  return `${plan} · till ${shortDate(member.expiryDate)}`;
+  if (d === 0) return `${id} · ${plan}`;
+  return `${id} · till ${shortDate(member.expiryDate)}`;
 }
 
 export function MemberRow({
