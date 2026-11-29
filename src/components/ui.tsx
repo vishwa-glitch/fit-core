@@ -39,6 +39,13 @@ export const TAB_CLEARANCE = 110;
 
 type Ink = 'ink' | 'ink2' | 'muted' | 'accent' | 'accentInk' | 'heroNum' | 'red' | 'amber' | 'blue' | 'green';
 
+/**
+ * How far each style may grow with the phone's text-size setting. Everyday text
+ * grows up to 1.5x; the giant numbers and titles are already huge, so they stop
+ * at 1.2x rather than push the layout off the screen.
+ */
+const MAX_SCALE: Partial<Record<keyof typeof type, number>> = { display: 1.2, amount: 1.2, largeTitle: 1.2, title: 1.3 };
+
 export function T({
   v = 'body',
   ink = 'ink',
@@ -49,7 +56,11 @@ export function T({
 }: TextProps & { v?: keyof typeof type; ink?: Ink; num?: boolean }) {
   const { c } = useTheme();
   return (
-    <Text {...rest} style={[type[v], { color: c[ink] }, num && tabular, style]}>
+    <Text
+      maxFontSizeMultiplier={MAX_SCALE[v] ?? 1.5}
+      {...rest}
+      style={[type[v], { color: c[ink] }, num && tabular, style]}
+    >
       {children}
     </Text>
   );
@@ -345,7 +356,14 @@ export function Segmented<K extends string>({
               on && styles.segOn,
             ]}
           >
-            <T v="headline" ink={on ? 'ink' : 'muted'} style={{ fontSize: 15 }}>
+            <T
+              v="headline"
+              ink={on ? 'ink' : 'muted'}
+              style={{ fontSize: 15 }}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
               {o.label}
             </T>
           </Pressable>
@@ -448,7 +466,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   seg: { flexDirection: 'row', borderRadius: 12, padding: 3 },
-  segItem: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
+  segItem: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10, paddingHorizontal: 6 },
   segOn: { shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
   input: {
     minHeight: 52,

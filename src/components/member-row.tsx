@@ -74,7 +74,7 @@ export function MemberRow({
           <T v="headline" numberOfLines={1}>
             {member.name}
           </T>
-          <T v="callout" ink="muted" numberOfLines={1} style={{ marginTop: 1 }}>
+          <T v="callout" ink="muted" numberOfLines={2} style={{ marginTop: 1 }}>
             {rowSub(member, today)}
           </T>
         </View>

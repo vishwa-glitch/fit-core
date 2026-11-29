@@ -42,21 +42,18 @@ export default function TodayScreen() {
       <LargeTitle title="Today" sub={longDate(today)} />
 
       <View style={[styles.hero, { backgroundColor: c.surface }]}>
-        <View style={styles.heroTop}>
-          <T v="footnote" ink="muted">
-            {period === 'today' ? 'Collected today' : `Collected in ${monthLabel(today)}`}
-          </T>
-          <View style={styles.switch}>
-            <Segmented
-              options={[
-                { key: 'today', label: 'Today' },
-                { key: 'month', label: 'This month' },
-              ]}
-              value={period}
-              onChange={setPeriod}
-            />
-          </View>
-        </View>
+        {/* Its own row: beside the label it ran off the card at large phone text sizes. */}
+        <Segmented
+          options={[
+            { key: 'today', label: 'Today' },
+            { key: 'month', label: 'This month' },
+          ]}
+          value={period}
+          onChange={setPeriod}
+        />
+        <T v="footnote" ink="muted" style={styles.heroLabel}>
+          {period === 'today' ? 'Collected today' : `Collected in ${monthLabel(today)}`}
+        </T>
         <T v="display" ink="heroNum" num style={styles.heroNum}>
           {rs(period === 'today' ? totals.collectedToday : totals.collectedMonth)}
         </T>
@@ -125,10 +122,10 @@ function Tile({
       <T v="title" num style={{ color: toneColors(c, tone).fg, fontSize: 26, lineHeight: 30 }}>
         {n}
       </T>
-      <T v="footnote" numberOfLines={1}>
+      <T v="footnote" numberOfLines={2}>
         {title}
       </T>
-      <T v="caption" ink="muted" numberOfLines={1} num>
+      <T v="caption" ink="muted" numberOfLines={2} num>
         {sub}
       </T>
     </Pressable>
@@ -137,10 +134,9 @@ function Tile({
 
 const styles = StyleSheet.create({
   hero: { borderRadius: radii.xl, padding: 20 },
-  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  switch: { width: 190 },
-  heroNum: { marginTop: 8, marginBottom: 4 },
-  split: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  heroLabel: { marginTop: 16 },
+  heroNum: { marginTop: 4, marginBottom: 4 },
+  split: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   heroChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: radii.pill },
   tiles: { flexDirection: 'row', gap: 10, marginTop: 10 },
   tile: { flex: 1, borderRadius: radii.lg, paddingHorizontal: 12, paddingVertical: 14, gap: 1, minHeight: 96 },
